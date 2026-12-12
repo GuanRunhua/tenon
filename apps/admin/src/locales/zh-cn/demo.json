@@ -27,7 +27,6 @@
     "hiddenDescription": "隐藏字段仍参加校验；错误汇总提供恢复提示，不自动显示字段。",
     "hiddenError": "使隐藏字段无效",
     "hiddenRecovery": "恢复隐藏字段",
-    "inspector": "表单状态查看",
     "model": "当前模型",
     "modelDescription": "原生表单值，包含只读、隐藏和界面字段。",
     "payload": "最后提交的数据",
@@ -261,10 +260,6 @@
     "dependencies": "字段联动",
     "selection": "联动状态",
     "dependencyFields": {
-      "scenes": "联动示例",
-      "location": "Country / City",
-      "conditions": "条件与校验",
-      "amounts": "数组金额与限频",
       "locationTitle": "联系地址",
       "locationIntro": "国家变化时清空城市；完整回填和重置保留配对值。",
       "country": "国家",

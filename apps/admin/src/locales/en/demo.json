@@ -27,7 +27,6 @@
     "hiddenDescription": "The hidden field still validates. The summary provides feedback without revealing it.",
     "hiddenError": "Invalidate hidden field",
     "hiddenRecovery": "Restore hidden field",
-    "inspector": "Form state inspector",
     "model": "Current model",
     "modelDescription": "Native form values, including read-only, hidden and UI-only fields.",
     "payload": "Last submitted payload",
@@ -261,10 +260,6 @@
     "dependencies": "Field dependencies",
     "selection": "Dependency state",
     "dependencyFields": {
-      "scenes": "Dependency examples",
-      "location": "Country / City",
-      "conditions": "Conditions and validation",
-      "amounts": "Array amounts and timing",
       "locationTitle": "Contact address",
       "locationIntro": "Country changes clear City. Complete hydration and reset preserve the supplied pair.",
       "country": "Country",

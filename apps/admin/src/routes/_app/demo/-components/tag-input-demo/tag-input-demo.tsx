@@ -56,7 +56,7 @@ export function TagInputDemo({ config }: { config: TenonFormConfig }) {
           {t("formDemo.tagFields.configuration")}
         </p>
         <div className="mb-5">
-          <DemoSheet title={t("formDemo.options")}>
+          <DemoSheet>
             <label className="grid gap-1 text-sm">
               {t("formDemo.tagFields.tone")}
               <Select

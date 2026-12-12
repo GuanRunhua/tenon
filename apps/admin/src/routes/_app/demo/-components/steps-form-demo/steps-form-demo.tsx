@@ -118,7 +118,7 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
     <section className="rounded-xl border bg-card p-5 sm:p-6">
       <p className="mb-5 text-sm text-muted-foreground">{t("formDemo.stepsFields.description")}</p>
       <div className="mb-5">
-        <DemoSheet title={t("formDemo.options")}>
+        <DemoSheet>
           <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
             {t("formDemo.stepsFields.orientation")}
             <select

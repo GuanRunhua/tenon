@@ -14,6 +14,8 @@ export const Route = createFileRoute("/_app/demo/forms/input")({
 // Keep basic controls in one model so their layout and validation can be compared.
 function InputDemoPage() {
   return (
-    <FormDemoPage title={TITLE}>{(config) => <BasicInputsDemo config={config} />}</FormDemoPage>
+    <FormDemoPage title={TITLE} fieldSettings="choice-groups">
+      {(config) => <BasicInputsDemo config={config} />}
+    </FormDemoPage>
   );
 }

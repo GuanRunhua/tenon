@@ -13,5 +13,9 @@ export const Route = createFileRoute("/_app/demo/forms/cascader")({
 
 // Keep Cascader's edge cases with the live form that shows their selected values.
 function CascaderDemoPage() {
-  return <FormDemoPage title={TITLE}>{(config) => <CascaderDemo config={config} />}</FormDemoPage>;
+  return (
+    <FormDemoPage title={TITLE} fieldSettings="cascader">
+      {(config) => <CascaderDemo config={config} />}
+    </FormDemoPage>
+  );
 }

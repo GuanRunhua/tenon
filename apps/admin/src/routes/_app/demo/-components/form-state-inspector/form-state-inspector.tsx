@@ -29,58 +29,45 @@ export function FormStateInspector({
         {t("formDemo.inspect")}
       </summary>
       {isOpen && (
-        <FormStateContent
-          description={description}
-          model={model}
-          payload={payload}
-          selection={selection}
-        />
-      )}
-    </details>
-  );
-}
-
-// Distinguish the live model and formatted selection from the last submitted payload.
-function FormStateContent({ description, model, payload, selection }: FormStateInspectorProps) {
-  const { t } = useTranslation(["demo"]);
-  return (
-    <div className="border-t p-5">
-      <h2 className="font-semibold">{t("formDemo.model")}</h2>
-      <p className="mt-1 mb-3 text-xs text-muted-foreground">{description}</p>
-      <div data-demo-model="">
-        <TenonJsonViewer
-          value={model}
-          inline="never"
-          defaultExpandDepth={Number.POSITIVE_INFINITY}
-          label={t("formDemo.model")}
-        />
-      </div>
-      {selection && (
-        <>
-          <h3 className="mt-5 mb-2 text-sm font-medium">{t("formDemo.selection")}</h3>
-          <p className="mb-3 text-xs text-muted-foreground">{selection.description}</p>
-          <div data-demo-selection="">
+        <div className="border-t p-5">
+          <h2 className="font-semibold">{t("formDemo.model")}</h2>
+          <p className="mt-1 mb-3 text-xs text-muted-foreground">{description}</p>
+          <div data-demo-model="">
             <TenonJsonViewer
-              text={selection.formattedValue}
+              value={model}
+              inline="never"
               defaultExpandDepth={Number.POSITIVE_INFINITY}
-              label={t("formDemo.selection")}
+              label={t("formDemo.model")}
             />
           </div>
-        </>
+          {selection && (
+            <>
+              <h3 className="mt-5 mb-2 text-sm font-medium">{t("formDemo.selection")}</h3>
+              <p className="mb-3 text-xs text-muted-foreground">{selection.description}</p>
+              <div data-demo-selection="">
+                <TenonJsonViewer
+                  text={selection.formattedValue}
+                  defaultExpandDepth={Number.POSITIVE_INFINITY}
+                  label={t("formDemo.selection")}
+                />
+              </div>
+            </>
+          )}
+          <h3 className="mt-5 mb-2 text-sm font-medium">{t("formDemo.payload")}</h3>
+          <div data-demo-payload="">
+            {payload === null ? (
+              <TenonValue value={null} />
+            ) : (
+              <TenonJsonViewer
+                value={payload}
+                inline="never"
+                defaultExpandDepth={Number.POSITIVE_INFINITY}
+                label={t("formDemo.payload")}
+              />
+            )}
+          </div>
+        </div>
       )}
-      <h3 className="mt-5 mb-2 text-sm font-medium">{t("formDemo.payload")}</h3>
-      <div data-demo-payload="">
-        {payload === null ? (
-          <TenonValue value={null} />
-        ) : (
-          <TenonJsonViewer
-            value={payload}
-            inline="never"
-            defaultExpandDepth={Number.POSITIVE_INFINITY}
-            label={t("formDemo.payload")}
-          />
-        )}
-      </div>
-    </div>
+    </details>
   );
 }

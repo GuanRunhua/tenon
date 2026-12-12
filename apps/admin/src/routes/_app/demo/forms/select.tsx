@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/demo/forms/select")({
 // Compare option selection with free-text completion under the same form settings.
 function SelectDemoPage() {
   return (
-    <FormDemoPage title={TITLE}>
+    <FormDemoPage title={TITLE} fieldSettings="select">
       {(config) => (
         <div className="@container">
           <div className="grid grid-cols-1 items-start gap-5 @[56rem]:grid-cols-2">

@@ -259,7 +259,7 @@ function FormDemoPage() {
         actions: (
           <>
             {pageOptions}
-            <FormConfigPanel config={config} onChange={setConfig} hasSelectSettings={false} />
+            <FormConfigPanel config={config} onChange={setConfig} />
           </>
         ),
       }}

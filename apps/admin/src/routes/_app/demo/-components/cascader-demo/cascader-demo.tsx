@@ -270,7 +270,7 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
           </TenonForm>
         </TenonFormConfigProvider>
         <div className="mt-5 border-t pt-4">
-          <DemoSheet title={t("formDemo.options")}>
+          <DemoSheet>
             <label htmlFor={`${id}-example`} className="text-sm">
               {t("formDemo.cascaderFields.example")}
             </label>

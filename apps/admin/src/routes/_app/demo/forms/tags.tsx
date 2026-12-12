@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_app/demo/forms/tags")({
 // Keep tags and attachments side by side while each owns its own draft and result.
 function TagsDemoPage() {
   return (
-    <FormDemoPage title={TITLE}>
+    <FormDemoPage title={TITLE} fieldSettings="upload">
       {(config) => (
         <div className="@container">
           <div className="grid grid-cols-1 items-start gap-5 @[56rem]:grid-cols-2">

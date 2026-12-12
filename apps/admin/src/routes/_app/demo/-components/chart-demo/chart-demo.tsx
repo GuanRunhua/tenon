@@ -134,7 +134,7 @@ export function ChartDemo() {
           title={t("insightsDemo.charts.barTitle")}
           description={t("insightsDemo.charts.barDescription")}
           tools={
-            <DemoSheet title={t("formDemo.options")}>
+            <DemoSheet>
               <DemoSelect
                 label={t("insightsDemo.charts.layout")}
                 value={layout}
@@ -227,7 +227,7 @@ export function ChartDemo() {
             </Button>
           }
         >
-          <DemoSheet title={t("formDemo.options")}>
+          <DemoSheet>
             <DemoSelect
               label={t("insightsDemo.charts.chartType")}
               value={skeletonType}

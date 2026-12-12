@@ -35,6 +35,8 @@ export function FormTreeSelectExample({
   const [isReadOnly, setIsReadOnly] = useState(false);
   const [isClearable, setIsClearable] = useState(true);
   const [submitted, setSubmitted] = useState<StaffModel | null>(null);
+  // Subscribe on first open and keep the reader's JSON folds across later toggles.
+  const [hasInspected, setHasInspected] = useState(false);
   const defaultValues: StaffModel = {
     name: t("treeDemo.treeSelect.form.nameValue"),
     unitId: RECORD_UNIT_ID,
@@ -100,20 +102,22 @@ export function FormTreeSelectExample({
             {t("formDemo.submitted")}
           </p>
         )}
-        <details>
+        <details onToggle={() => setHasInspected(true)}>
           <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
             {t("formDemo.inspect")}
           </summary>
-          <div className="mt-3 grid min-w-0 gap-3">
-            <form.Subscribe selector={(state) => state.values}>
-              {(values) => (
-                <DemoReadout label={t("treeDemo.treeSelect.form.model")} value={values} />
+          {hasInspected && (
+            <div className="mt-3 grid min-w-0 gap-3">
+              <form.Subscribe selector={(state) => state.values}>
+                {(values) => (
+                  <DemoReadout label={t("treeDemo.treeSelect.form.model")} value={values} />
+                )}
+              </form.Subscribe>
+              {submitted && (
+                <DemoReadout label={t("treeDemo.treeSelect.form.submitted")} value={submitted} />
               )}
-            </form.Subscribe>
-            {submitted && (
-              <DemoReadout label={t("treeDemo.treeSelect.form.submitted")} value={submitted} />
-            )}
-          </div>
+            </div>
+          )}
         </details>
       </div>
     </DemoBlock>

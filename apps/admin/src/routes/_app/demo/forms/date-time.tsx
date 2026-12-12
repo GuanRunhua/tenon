@@ -24,7 +24,13 @@ export const Route = createFileRoute("/_app/demo/forms/date-time")({
   component: DateTimeDemoPage,
 });
 
-const EXAMPLES = ["date-range", "date", "time", "date-time", "date-time-range"] as const;
+const EXAMPLES = [
+  { id: "date-range", isRange: true },
+  { id: "date" },
+  { id: "time" },
+  { id: "date-time", showTime: true },
+  { id: "date-time-range", showTime: true, isRange: true },
+] as const;
 
 // Put the date range first and keep stable anchors for the other temporal examples.
 function DateTimeDemoPage() {
@@ -38,12 +44,9 @@ function DateTimeDemoPage() {
             {t("demo:formDemo.jump")}
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto">
-            {EXAMPLES.map((example) => (
-              <DropdownMenuItem
-                key={example}
-                render={<Link to="/demo/forms/date-time" hash={example} />}
-              >
-                {t(`demo:formDemo.${example}`)}
+            {EXAMPLES.map(({ id }) => (
+              <DropdownMenuItem key={id} render={<Link to="/demo/forms/date-time" hash={id} />}>
+                {t(`demo:formDemo.${id}`)}
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -53,21 +56,19 @@ function DateTimeDemoPage() {
       {(config) => (
         <div className="@container">
           <div className="grid grid-cols-1 items-start gap-5 @[56rem]:grid-cols-2">
-            <div id="date-range">
-              <DatePickerDemo config={config} isRange />
-            </div>
-            <div id="date">
-              <DatePickerDemo config={config} />
-            </div>
-            <div id="time">
-              <TimePickerDemo config={config} />
-            </div>
-            <div id="date-time">
-              <DatePickerDemo config={config} showTime />
-            </div>
-            <div id="date-time-range" className="col-span-full">
-              <DatePickerDemo config={config} showTime isRange />
-            </div>
+            {EXAMPLES.map(({ id, ...options }) => (
+              <div
+                key={id}
+                id={id}
+                className={id === "date-time-range" ? "col-span-full" : undefined}
+              >
+                {id === "time" ? (
+                  <TimePickerDemo config={config} />
+                ) : (
+                  <DatePickerDemo config={config} {...options} />
+                )}
+              </div>
+            ))}
           </div>
         </div>
       )}

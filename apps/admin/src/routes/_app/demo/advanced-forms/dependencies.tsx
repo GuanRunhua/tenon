@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_app/demo/advanced-forms/dependencies")({
 // Compare field dependencies without swapping out the forms that own them.
 function DependenciesDemoPage() {
   return (
-    <FormDemoPage title={TITLE}>
+    <FormDemoPage title={TITLE} fieldSettings="select">
       {(config) => <FieldDependenciesDemo config={config} />}
     </FormDemoPage>
   );

@@ -18,15 +18,12 @@ import {
 import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 import { formPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
+export type DemoFieldSettings = "select" | "choice-groups" | "upload" | "cascader";
+
 type FormConfigPanelProps = {
   config: TenonFormConfig;
   onChange: (config: TenonFormConfig) => void;
-  // Expose the Select virtualization override only alongside its example.
-  hasSelectSettings: boolean;
-  hasRadioSettings?: boolean;
-  hasUploadSettings?: boolean;
-  hasCascaderSettings?: boolean;
-  hasCheckboxGroupSettings?: boolean;
+  fieldSettings?: DemoFieldSettings;
 };
 type ConfigSelectProps = {
   id: string;
@@ -76,15 +73,7 @@ const DESCRIPTIONS = {
 
 // Each control declares one Form-level property; Inherit removes it so the outer Provider,
 // personal Form preference and project default apply in that order.
-export function FormConfigPanel({
-  config,
-  onChange,
-  hasSelectSettings,
-  hasRadioSettings,
-  hasUploadSettings,
-  hasCascaderSettings,
-  hasCheckboxGroupSettings,
-}: FormConfigPanelProps) {
+export function FormConfigPanel({ config, onChange, fieldSettings }: FormConfigPanelProps) {
   const { t } = useTranslation(["demo", "common"]);
   const id = useId();
   const inherit = { value: INHERIT, label: t("formDemo.inherit") };
@@ -168,7 +157,7 @@ export function FormConfigPanel({
           onChange({ ...config, hasColon: value === INHERIT ? undefined : value === "true" })
         }
       />
-      {hasSelectSettings && (
+      {fieldSettings === "select" && (
         <ConfigSelect
           id={`${id}-selectVirtual`}
           label={t("formDemo.selectVirtual")}
@@ -186,7 +175,7 @@ export function FormConfigPanel({
           }
         />
       )}
-      {hasCascaderSettings && (
+      {fieldSettings === "cascader" && (
         <ConfigSelect
           id={`${id}-cascaderSearch`}
           label={t("formDemo.cascaderSearch")}
@@ -206,47 +195,47 @@ export function FormConfigPanel({
           }
         />
       )}
-      {hasRadioSettings && (
-        <ConfigSelect
-          id={`${id}-radioGroupStyle`}
-          label={t("formDemo.radioGroupStyle")}
-          value={config.radioGroup?.optionStyle ?? INHERIT}
-          items={[
-            inherit,
-            { value: "radio", label: t("formDemo.radioStyle") },
-            { value: "segment", label: t("formDemo.segmentStyle") },
-          ]}
-          onChange={(value) =>
-            onChange({
-              ...config,
-              radioGroup: {
-                optionStyle: value === "radio" || value === "segment" ? value : undefined,
-              },
-            })
-          }
-        />
+      {fieldSettings === "choice-groups" && (
+        <>
+          <ConfigSelect
+            id={`${id}-radioGroupStyle`}
+            label={t("formDemo.radioGroupStyle")}
+            value={config.radioGroup?.optionStyle ?? INHERIT}
+            items={[
+              inherit,
+              { value: "radio", label: t("formDemo.radioStyle") },
+              { value: "segment", label: t("formDemo.segmentStyle") },
+            ]}
+            onChange={(value) =>
+              onChange({
+                ...config,
+                radioGroup: {
+                  optionStyle: value === "radio" || value === "segment" ? value : undefined,
+                },
+              })
+            }
+          />
+          <ConfigSelect
+            id={`${id}-checkboxGroupOrientation`}
+            label={t("formDemo.checkboxGroupOrientation")}
+            value={config.checkboxGroup?.orientation ?? INHERIT}
+            items={[
+              inherit,
+              { value: "vertical", label: t("formDemo.verticalChoices") },
+              { value: "horizontal", label: t("formDemo.horizontalChoices") },
+            ]}
+            onChange={(value) =>
+              onChange({
+                ...config,
+                checkboxGroup: {
+                  orientation: value === "horizontal" || value === "vertical" ? value : undefined,
+                },
+              })
+            }
+          />
+        </>
       )}
-      {hasCheckboxGroupSettings && (
-        <ConfigSelect
-          id={`${id}-checkboxGroupOrientation`}
-          label={t("formDemo.checkboxGroupOrientation")}
-          value={config.checkboxGroup?.orientation ?? INHERIT}
-          items={[
-            inherit,
-            { value: "vertical", label: t("formDemo.verticalChoices") },
-            { value: "horizontal", label: t("formDemo.horizontalChoices") },
-          ]}
-          onChange={(value) =>
-            onChange({
-              ...config,
-              checkboxGroup: {
-                orientation: value === "horizontal" || value === "vertical" ? value : undefined,
-              },
-            })
-          }
-        />
-      )}
-      {hasUploadSettings && (
+      {fieldSettings === "upload" && (
         <>
           <ConfigSelect
             id={`${id}-uploadAccept`}

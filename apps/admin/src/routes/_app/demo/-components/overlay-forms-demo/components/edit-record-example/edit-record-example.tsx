@@ -65,7 +65,7 @@ export function EditRecordExample({ formConfig }: { formConfig: OverlayDemoFormC
         </p>
       )}
       <div className="mt-4">
-        <DemoSheet title={t("formDemo.options")}>
+        <DemoSheet>
           <DemoSelect
             label={t("formDemo.overlayFields.edit.saveResult")}
             value={saveResult}

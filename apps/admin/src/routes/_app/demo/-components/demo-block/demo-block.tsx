@@ -1,7 +1,6 @@
 import { cn } from "cn";
 import { useId } from "react";
 import type { ReactNode } from "react";
-import { useTranslation } from "react-i18next";
 
 import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 
@@ -23,7 +22,6 @@ export function DemoBlock({
   className,
   children,
 }: DemoBlockProps) {
-  const { t } = useTranslation(["demo"]);
   const id = useId();
   return (
     <section
@@ -40,9 +38,7 @@ export function DemoBlock({
       {(tools !== undefined || settings !== undefined) && (
         <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
           {tools}
-          {settings !== undefined && (
-            <DemoSheet title={t("formDemo.options")}>{settings}</DemoSheet>
-          )}
+          {settings !== undefined && <DemoSheet>{settings}</DemoSheet>}
         </div>
       )}
       <div className="mt-5">{children}</div>

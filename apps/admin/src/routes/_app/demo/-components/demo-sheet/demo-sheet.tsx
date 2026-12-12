@@ -13,20 +13,21 @@ import {
 } from "#/components/ui/sheet.tsx";
 
 // Only the controls live in the Sheet. The page owns their values and keeps the example mounted.
-export function DemoSheet({ title, children }: { title: string; children: ReactNode }) {
-  const { t } = useTranslation(["common"]);
+export function DemoSheet({ title, children }: { title?: string; children: ReactNode }) {
+  const { t } = useTranslation(["common", "demo"]);
+  const label = title ?? t("demo:formDemo.options");
   return (
     <Sheet>
       <SheetTrigger render={<Button type="button" variant="outline" />}>
         <RiEqualizerLine aria-hidden="true" />
-        {title}
+        {label}
       </SheetTrigger>
       <SheetContent
         showCloseButton={false}
         className="gap-0 data-[side=right]:w-[min(100%,26rem)] data-[side=right]:sm:max-w-none"
       >
         <SheetHeader className="flex-row items-center justify-between gap-3 border-b">
-          <SheetTitle className="font-semibold">{title}</SheetTitle>
+          <SheetTitle className="font-semibold">{label}</SheetTitle>
           <SheetClose
             render={
               <Button type="button" size="icon" variant="ghost" aria-label={t("actions.close")} />
