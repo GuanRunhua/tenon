@@ -64,7 +64,7 @@ export function RelativeTimeExample() {
     <DemoBlock
       title={t("displayDemo.valueText.relativeTitle")}
       description={t("displayDemo.valueText.relativeDescription")}
-      tools={
+      settings={
         <DemoSelect
           label={t("displayDemo.valueText.cutoff")}
           value={cutoff}

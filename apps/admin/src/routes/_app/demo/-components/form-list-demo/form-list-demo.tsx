@@ -53,7 +53,7 @@ export function FormListDemo({ config }: { config: TenonFormConfig }) {
     );
   };
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-3">
       <DemoBlock
         title={t("formDemo.listFields.title")}
         description={t("formDemo.listFields.intro")}

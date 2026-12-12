@@ -47,7 +47,7 @@ export function LabelWrapExample() {
     <DemoBlock
       title={t("displayDemo.descriptions.labelWrapTitle")}
       description={t("displayDemo.descriptions.labelWrapDescription")}
-      tools={
+      settings={
         <DemoSelect
           label={t("displayDemo.descriptions.containerWidth")}
           value={width}

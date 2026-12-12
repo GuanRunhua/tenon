@@ -18,17 +18,44 @@ import { Route as GuestPasswordSetupRouteImport } from './routes/_guest/password
 import { Route as GuestResetPasswordRouteImport } from './routes/_guest/reset-password.tsx'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in.tsx'
 import { Route as AppAccountIndexRouteImport } from './routes/_app/account/index.tsx'
-import { Route as AppDemoDisplayRouteImport } from './routes/_app/demo/display.tsx'
-import { Route as AppDemoFormsRouteImport } from './routes/_app/demo/forms.tsx'
-import { Route as AppDemoInsightsRouteImport } from './routes/_app/demo/insights.tsx'
-import { Route as AppDemoTableRouteImport } from './routes/_app/demo/table.tsx'
+import { Route as AppDemoAdvancedFormsRouteRouteImport } from './routes/_app/demo/advanced-forms/route.tsx'
+import { Route as AppDemoDisplayRouteRouteImport } from './routes/_app/demo/display/route.tsx'
+import { Route as AppDemoFeedbackRouteRouteImport } from './routes/_app/demo/feedback/route.tsx'
+import { Route as AppDemoFormsRouteRouteImport } from './routes/_app/demo/forms/route.tsx'
+import { Route as AppDemoInsightsRouteRouteImport } from './routes/_app/demo/insights/route.tsx'
+import { Route as AppDemoTableRouteRouteImport } from './routes/_app/demo/table/route.tsx'
 import { Route as AppDemoTemplatesRouteRouteImport } from './routes/_app/demo/templates/route.tsx'
-import { Route as AppDemoTreeRouteImport } from './routes/_app/demo/tree.tsx'
+import { Route as AppDemoTreeRouteRouteImport } from './routes/_app/demo/tree/route.tsx'
 import { Route as AppSystemEmailTemplatesRouteRouteImport } from './routes/_app/system/email-templates/route.tsx'
 import { Route as AppSystemLogsRouteRouteImport } from './routes/_app/system/logs/route.tsx'
+import { Route as AppDemoAdvancedFormsDependenciesRouteImport } from './routes/_app/demo/advanced-forms/dependencies.tsx'
+import { Route as AppDemoAdvancedFormsDialogRouteImport } from './routes/_app/demo/advanced-forms/dialog.tsx'
+import { Route as AppDemoAdvancedFormsDrawerRouteImport } from './routes/_app/demo/advanced-forms/drawer.tsx'
+import { Route as AppDemoAdvancedFormsLayoutRouteImport } from './routes/_app/demo/advanced-forms/layout.tsx'
+import { Route as AppDemoAdvancedFormsListRouteImport } from './routes/_app/demo/advanced-forms/list.tsx'
+import { Route as AppDemoAdvancedFormsStepsRouteImport } from './routes/_app/demo/advanced-forms/steps.tsx'
+import { Route as AppDemoDisplayDescriptionsRouteImport } from './routes/_app/demo/display/descriptions.tsx'
+import { Route as AppDemoDisplayJsonRouteImport } from './routes/_app/demo/display/json.tsx'
+import { Route as AppDemoDisplayTimelineRouteImport } from './routes/_app/demo/display/timeline.tsx'
+import { Route as AppDemoDisplayValueTextRouteImport } from './routes/_app/demo/display/value-text.tsx'
+import { Route as AppDemoFeedbackAlertRouteImport } from './routes/_app/demo/feedback/alert.tsx'
+import { Route as AppDemoFeedbackEmptyResultRouteImport } from './routes/_app/demo/feedback/empty-result.tsx'
+import { Route as AppDemoFormsCascaderRouteImport } from './routes/_app/demo/forms/cascader.tsx'
+import { Route as AppDemoFormsDateTimeRouteImport } from './routes/_app/demo/forms/date-time.tsx'
+import { Route as AppDemoFormsInputRouteImport } from './routes/_app/demo/forms/input.tsx'
+import { Route as AppDemoFormsNumberRouteImport } from './routes/_app/demo/forms/number.tsx'
+import { Route as AppDemoFormsSelectRouteImport } from './routes/_app/demo/forms/select.tsx'
+import { Route as AppDemoFormsTagsRouteImport } from './routes/_app/demo/forms/tags.tsx'
+import { Route as AppDemoInsightsChartsRouteImport } from './routes/_app/demo/insights/charts.tsx'
+import { Route as AppDemoInsightsStatisticRouteImport } from './routes/_app/demo/insights/statistic.tsx'
+import { Route as AppDemoTableExternalRouteImport } from './routes/_app/demo/table/external.tsx'
+import { Route as AppDemoTableMultipleRouteImport } from './routes/_app/demo/table/multiple.tsx'
+import { Route as AppDemoTableRowRouteImport } from './routes/_app/demo/table/row.tsx'
 import { Route as AppDemoTemplatesDetailRouteImport } from './routes/_app/demo/templates/detail.tsx'
 import { Route as AppDemoTemplatesSettingsRouteImport } from './routes/_app/demo/templates/settings.tsx'
 import { Route as AppDemoTemplatesWizardRouteImport } from './routes/_app/demo/templates/wizard.tsx'
+import { Route as AppDemoTreeTreeRouteImport } from './routes/_app/demo/tree/tree.tsx'
+import { Route as AppDemoTreeTreeSelectRouteImport } from './routes/_app/demo/tree/tree-select.tsx'
 import { Route as AppSystemEmailTemplatesIndexRouteImport } from './routes/_app/system/email-templates/index.tsx'
 import { Route as AppSystemEmailTemplatesTemplateKeyRouteImport } from './routes/_app/system/email-templates/$templateKey.tsx'
 import { Route as AppSystemRolesIndexRouteImport } from './routes/_app/system/roles/index.tsx'
@@ -79,22 +106,33 @@ const AppAccountIndexRoute = AppAccountIndexRouteImport.update({
   path: '/account/',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppDemoDisplayRoute = AppDemoDisplayRouteImport.update({
+const AppDemoAdvancedFormsRouteRoute =
+  AppDemoAdvancedFormsRouteRouteImport.update({
+    id: '/demo/advanced-forms',
+    path: '/demo/advanced-forms',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppDemoDisplayRouteRoute = AppDemoDisplayRouteRouteImport.update({
   id: '/demo/display',
   path: '/demo/display',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppDemoFormsRoute = AppDemoFormsRouteImport.update({
+const AppDemoFeedbackRouteRoute = AppDemoFeedbackRouteRouteImport.update({
+  id: '/demo/feedback',
+  path: '/demo/feedback',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppDemoFormsRouteRoute = AppDemoFormsRouteRouteImport.update({
   id: '/demo/forms',
   path: '/demo/forms',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppDemoInsightsRoute = AppDemoInsightsRouteImport.update({
+const AppDemoInsightsRouteRoute = AppDemoInsightsRouteRouteImport.update({
   id: '/demo/insights',
   path: '/demo/insights',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppDemoTableRoute = AppDemoTableRouteImport.update({
+const AppDemoTableRouteRoute = AppDemoTableRouteRouteImport.update({
   id: '/demo/table',
   path: '/demo/table',
   getParentRoute: () => AppRouteRoute,
@@ -104,7 +142,7 @@ const AppDemoTemplatesRouteRoute = AppDemoTemplatesRouteRouteImport.update({
   path: '/demo/templates',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppDemoTreeRoute = AppDemoTreeRouteImport.update({
+const AppDemoTreeRouteRoute = AppDemoTreeRouteRouteImport.update({
   id: '/demo/tree',
   path: '/demo/tree',
   getParentRoute: () => AppRouteRoute,
@@ -119,6 +157,130 @@ const AppSystemLogsRouteRoute = AppSystemLogsRouteRouteImport.update({
   id: '/system/logs',
   path: '/system/logs',
   getParentRoute: () => AppRouteRoute,
+} as any)
+const AppDemoAdvancedFormsDependenciesRoute =
+  AppDemoAdvancedFormsDependenciesRouteImport.update({
+    id: '/dependencies',
+    path: '/dependencies',
+    getParentRoute: () => AppDemoAdvancedFormsRouteRoute,
+  } as any)
+const AppDemoAdvancedFormsDialogRoute =
+  AppDemoAdvancedFormsDialogRouteImport.update({
+    id: '/dialog',
+    path: '/dialog',
+    getParentRoute: () => AppDemoAdvancedFormsRouteRoute,
+  } as any)
+const AppDemoAdvancedFormsDrawerRoute =
+  AppDemoAdvancedFormsDrawerRouteImport.update({
+    id: '/drawer',
+    path: '/drawer',
+    getParentRoute: () => AppDemoAdvancedFormsRouteRoute,
+  } as any)
+const AppDemoAdvancedFormsLayoutRoute =
+  AppDemoAdvancedFormsLayoutRouteImport.update({
+    id: '/layout',
+    path: '/layout',
+    getParentRoute: () => AppDemoAdvancedFormsRouteRoute,
+  } as any)
+const AppDemoAdvancedFormsListRoute =
+  AppDemoAdvancedFormsListRouteImport.update({
+    id: '/list',
+    path: '/list',
+    getParentRoute: () => AppDemoAdvancedFormsRouteRoute,
+  } as any)
+const AppDemoAdvancedFormsStepsRoute =
+  AppDemoAdvancedFormsStepsRouteImport.update({
+    id: '/steps',
+    path: '/steps',
+    getParentRoute: () => AppDemoAdvancedFormsRouteRoute,
+  } as any)
+const AppDemoDisplayDescriptionsRoute =
+  AppDemoDisplayDescriptionsRouteImport.update({
+    id: '/descriptions',
+    path: '/descriptions',
+    getParentRoute: () => AppDemoDisplayRouteRoute,
+  } as any)
+const AppDemoDisplayJsonRoute = AppDemoDisplayJsonRouteImport.update({
+  id: '/json',
+  path: '/json',
+  getParentRoute: () => AppDemoDisplayRouteRoute,
+} as any)
+const AppDemoDisplayTimelineRoute = AppDemoDisplayTimelineRouteImport.update({
+  id: '/timeline',
+  path: '/timeline',
+  getParentRoute: () => AppDemoDisplayRouteRoute,
+} as any)
+const AppDemoDisplayValueTextRoute = AppDemoDisplayValueTextRouteImport.update({
+  id: '/value-text',
+  path: '/value-text',
+  getParentRoute: () => AppDemoDisplayRouteRoute,
+} as any)
+const AppDemoFeedbackAlertRoute = AppDemoFeedbackAlertRouteImport.update({
+  id: '/alert',
+  path: '/alert',
+  getParentRoute: () => AppDemoFeedbackRouteRoute,
+} as any)
+const AppDemoFeedbackEmptyResultRoute =
+  AppDemoFeedbackEmptyResultRouteImport.update({
+    id: '/empty-result',
+    path: '/empty-result',
+    getParentRoute: () => AppDemoFeedbackRouteRoute,
+  } as any)
+const AppDemoFormsCascaderRoute = AppDemoFormsCascaderRouteImport.update({
+  id: '/cascader',
+  path: '/cascader',
+  getParentRoute: () => AppDemoFormsRouteRoute,
+} as any)
+const AppDemoFormsDateTimeRoute = AppDemoFormsDateTimeRouteImport.update({
+  id: '/date-time',
+  path: '/date-time',
+  getParentRoute: () => AppDemoFormsRouteRoute,
+} as any)
+const AppDemoFormsInputRoute = AppDemoFormsInputRouteImport.update({
+  id: '/input',
+  path: '/input',
+  getParentRoute: () => AppDemoFormsRouteRoute,
+} as any)
+const AppDemoFormsNumberRoute = AppDemoFormsNumberRouteImport.update({
+  id: '/number',
+  path: '/number',
+  getParentRoute: () => AppDemoFormsRouteRoute,
+} as any)
+const AppDemoFormsSelectRoute = AppDemoFormsSelectRouteImport.update({
+  id: '/select',
+  path: '/select',
+  getParentRoute: () => AppDemoFormsRouteRoute,
+} as any)
+const AppDemoFormsTagsRoute = AppDemoFormsTagsRouteImport.update({
+  id: '/tags',
+  path: '/tags',
+  getParentRoute: () => AppDemoFormsRouteRoute,
+} as any)
+const AppDemoInsightsChartsRoute = AppDemoInsightsChartsRouteImport.update({
+  id: '/charts',
+  path: '/charts',
+  getParentRoute: () => AppDemoInsightsRouteRoute,
+} as any)
+const AppDemoInsightsStatisticRoute =
+  AppDemoInsightsStatisticRouteImport.update({
+    id: '/statistic',
+    path: '/statistic',
+    getParentRoute: () => AppDemoInsightsRouteRoute,
+  } as any)
+const AppDemoTableExternalRoute = AppDemoTableExternalRouteImport.update({
+  id: '/external',
+  path: '/external',
+  getParentRoute: () => AppDemoTableRouteRoute,
+} as any)
+const AppDemoTableMultipleRoute = AppDemoTableMultipleRouteImport.update({
+  id: '/multiple',
+  path: '/multiple',
+  getParentRoute: () => AppDemoTableRouteRoute,
+} as any)
+const AppDemoTableRowRoute = AppDemoTableRowRouteImport.update({
+  id: '/row',
+  path: '/row',
+  getParentRoute: () => AppDemoTableRouteRoute,
 } as any)
 const AppDemoTemplatesDetailRoute = AppDemoTemplatesDetailRouteImport.update({
   id: '/detail',
@@ -135,6 +297,16 @@ const AppDemoTemplatesWizardRoute = AppDemoTemplatesWizardRouteImport.update({
   id: '/wizard',
   path: '/wizard',
   getParentRoute: () => AppDemoTemplatesRouteRoute,
+} as any)
+const AppDemoTreeTreeRoute = AppDemoTreeTreeRouteImport.update({
+  id: '/tree',
+  path: '/tree',
+  getParentRoute: () => AppDemoTreeRouteRoute,
+} as any)
+const AppDemoTreeTreeSelectRoute = AppDemoTreeTreeSelectRouteImport.update({
+  id: '/tree-select',
+  path: '/tree-select',
+  getParentRoute: () => AppDemoTreeRouteRoute,
 } as any)
 const AppSystemEmailTemplatesIndexRoute =
   AppSystemEmailTemplatesIndexRouteImport.update({
@@ -177,18 +349,45 @@ export interface FileRoutesByFullPath {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/advanced-forms': typeof AppDemoAdvancedFormsRouteRouteWithChildren
+  '/demo/display': typeof AppDemoDisplayRouteRouteWithChildren
+  '/demo/feedback': typeof AppDemoFeedbackRouteRouteWithChildren
+  '/demo/forms': typeof AppDemoFormsRouteRouteWithChildren
+  '/demo/insights': typeof AppDemoInsightsRouteRouteWithChildren
+  '/demo/table': typeof AppDemoTableRouteRouteWithChildren
   '/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
+  '/demo/tree': typeof AppDemoTreeRouteRouteWithChildren
   '/system/email-templates': typeof AppSystemEmailTemplatesRouteRouteWithChildren
   '/system/logs': typeof AppSystemLogsRouteRouteWithChildren
-  '/demo/display': typeof AppDemoDisplayRoute
-  '/demo/forms': typeof AppDemoFormsRoute
-  '/demo/insights': typeof AppDemoInsightsRoute
-  '/demo/table': typeof AppDemoTableRoute
-  '/demo/tree': typeof AppDemoTreeRoute
   '/account/': typeof AppAccountIndexRoute
+  '/demo/advanced-forms/dependencies': typeof AppDemoAdvancedFormsDependenciesRoute
+  '/demo/advanced-forms/dialog': typeof AppDemoAdvancedFormsDialogRoute
+  '/demo/advanced-forms/drawer': typeof AppDemoAdvancedFormsDrawerRoute
+  '/demo/advanced-forms/layout': typeof AppDemoAdvancedFormsLayoutRoute
+  '/demo/advanced-forms/list': typeof AppDemoAdvancedFormsListRoute
+  '/demo/advanced-forms/steps': typeof AppDemoAdvancedFormsStepsRoute
+  '/demo/display/descriptions': typeof AppDemoDisplayDescriptionsRoute
+  '/demo/display/json': typeof AppDemoDisplayJsonRoute
+  '/demo/display/timeline': typeof AppDemoDisplayTimelineRoute
+  '/demo/display/value-text': typeof AppDemoDisplayValueTextRoute
+  '/demo/feedback/alert': typeof AppDemoFeedbackAlertRoute
+  '/demo/feedback/empty-result': typeof AppDemoFeedbackEmptyResultRoute
+  '/demo/forms/cascader': typeof AppDemoFormsCascaderRoute
+  '/demo/forms/date-time': typeof AppDemoFormsDateTimeRoute
+  '/demo/forms/input': typeof AppDemoFormsInputRoute
+  '/demo/forms/number': typeof AppDemoFormsNumberRoute
+  '/demo/forms/select': typeof AppDemoFormsSelectRoute
+  '/demo/forms/tags': typeof AppDemoFormsTagsRoute
+  '/demo/insights/charts': typeof AppDemoInsightsChartsRoute
+  '/demo/insights/statistic': typeof AppDemoInsightsStatisticRoute
+  '/demo/table/external': typeof AppDemoTableExternalRoute
+  '/demo/table/multiple': typeof AppDemoTableMultipleRoute
+  '/demo/table/row': typeof AppDemoTableRowRoute
   '/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
   '/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
   '/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
+  '/demo/tree/tree': typeof AppDemoTreeTreeRoute
+  '/demo/tree/tree-select': typeof AppDemoTreeTreeSelectRoute
   '/system/email-templates/$templateKey': typeof AppSystemEmailTemplatesTemplateKeyRoute
   '/system/email-templates/': typeof AppSystemEmailTemplatesIndexRoute
   '/system/roles/': typeof AppSystemRolesIndexRoute
@@ -203,17 +402,44 @@ export interface FileRoutesByTo {
   '/password-setup': typeof GuestPasswordSetupRoute
   '/reset-password': typeof GuestResetPasswordRoute
   '/sign-in': typeof GuestSignInRoute
+  '/demo/advanced-forms': typeof AppDemoAdvancedFormsRouteRouteWithChildren
+  '/demo/display': typeof AppDemoDisplayRouteRouteWithChildren
+  '/demo/feedback': typeof AppDemoFeedbackRouteRouteWithChildren
+  '/demo/forms': typeof AppDemoFormsRouteRouteWithChildren
+  '/demo/insights': typeof AppDemoInsightsRouteRouteWithChildren
+  '/demo/table': typeof AppDemoTableRouteRouteWithChildren
   '/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
+  '/demo/tree': typeof AppDemoTreeRouteRouteWithChildren
   '/system/logs': typeof AppSystemLogsRouteRouteWithChildren
-  '/demo/display': typeof AppDemoDisplayRoute
-  '/demo/forms': typeof AppDemoFormsRoute
-  '/demo/insights': typeof AppDemoInsightsRoute
-  '/demo/table': typeof AppDemoTableRoute
-  '/demo/tree': typeof AppDemoTreeRoute
   '/account': typeof AppAccountIndexRoute
+  '/demo/advanced-forms/dependencies': typeof AppDemoAdvancedFormsDependenciesRoute
+  '/demo/advanced-forms/dialog': typeof AppDemoAdvancedFormsDialogRoute
+  '/demo/advanced-forms/drawer': typeof AppDemoAdvancedFormsDrawerRoute
+  '/demo/advanced-forms/layout': typeof AppDemoAdvancedFormsLayoutRoute
+  '/demo/advanced-forms/list': typeof AppDemoAdvancedFormsListRoute
+  '/demo/advanced-forms/steps': typeof AppDemoAdvancedFormsStepsRoute
+  '/demo/display/descriptions': typeof AppDemoDisplayDescriptionsRoute
+  '/demo/display/json': typeof AppDemoDisplayJsonRoute
+  '/demo/display/timeline': typeof AppDemoDisplayTimelineRoute
+  '/demo/display/value-text': typeof AppDemoDisplayValueTextRoute
+  '/demo/feedback/alert': typeof AppDemoFeedbackAlertRoute
+  '/demo/feedback/empty-result': typeof AppDemoFeedbackEmptyResultRoute
+  '/demo/forms/cascader': typeof AppDemoFormsCascaderRoute
+  '/demo/forms/date-time': typeof AppDemoFormsDateTimeRoute
+  '/demo/forms/input': typeof AppDemoFormsInputRoute
+  '/demo/forms/number': typeof AppDemoFormsNumberRoute
+  '/demo/forms/select': typeof AppDemoFormsSelectRoute
+  '/demo/forms/tags': typeof AppDemoFormsTagsRoute
+  '/demo/insights/charts': typeof AppDemoInsightsChartsRoute
+  '/demo/insights/statistic': typeof AppDemoInsightsStatisticRoute
+  '/demo/table/external': typeof AppDemoTableExternalRoute
+  '/demo/table/multiple': typeof AppDemoTableMultipleRoute
+  '/demo/table/row': typeof AppDemoTableRowRoute
   '/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
   '/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
   '/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
+  '/demo/tree/tree': typeof AppDemoTreeTreeRoute
+  '/demo/tree/tree-select': typeof AppDemoTreeTreeSelectRoute
   '/system/email-templates/$templateKey': typeof AppSystemEmailTemplatesTemplateKeyRoute
   '/system/email-templates': typeof AppSystemEmailTemplatesIndexRoute
   '/system/roles': typeof AppSystemRolesIndexRoute
@@ -231,18 +457,45 @@ export interface FileRoutesById {
   '/_guest/reset-password': typeof GuestResetPasswordRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/demo/advanced-forms': typeof AppDemoAdvancedFormsRouteRouteWithChildren
+  '/_app/demo/display': typeof AppDemoDisplayRouteRouteWithChildren
+  '/_app/demo/feedback': typeof AppDemoFeedbackRouteRouteWithChildren
+  '/_app/demo/forms': typeof AppDemoFormsRouteRouteWithChildren
+  '/_app/demo/insights': typeof AppDemoInsightsRouteRouteWithChildren
+  '/_app/demo/table': typeof AppDemoTableRouteRouteWithChildren
   '/_app/demo/templates': typeof AppDemoTemplatesRouteRouteWithChildren
+  '/_app/demo/tree': typeof AppDemoTreeRouteRouteWithChildren
   '/_app/system/email-templates': typeof AppSystemEmailTemplatesRouteRouteWithChildren
   '/_app/system/logs': typeof AppSystemLogsRouteRouteWithChildren
-  '/_app/demo/display': typeof AppDemoDisplayRoute
-  '/_app/demo/forms': typeof AppDemoFormsRoute
-  '/_app/demo/insights': typeof AppDemoInsightsRoute
-  '/_app/demo/table': typeof AppDemoTableRoute
-  '/_app/demo/tree': typeof AppDemoTreeRoute
   '/_app/account/': typeof AppAccountIndexRoute
+  '/_app/demo/advanced-forms/dependencies': typeof AppDemoAdvancedFormsDependenciesRoute
+  '/_app/demo/advanced-forms/dialog': typeof AppDemoAdvancedFormsDialogRoute
+  '/_app/demo/advanced-forms/drawer': typeof AppDemoAdvancedFormsDrawerRoute
+  '/_app/demo/advanced-forms/layout': typeof AppDemoAdvancedFormsLayoutRoute
+  '/_app/demo/advanced-forms/list': typeof AppDemoAdvancedFormsListRoute
+  '/_app/demo/advanced-forms/steps': typeof AppDemoAdvancedFormsStepsRoute
+  '/_app/demo/display/descriptions': typeof AppDemoDisplayDescriptionsRoute
+  '/_app/demo/display/json': typeof AppDemoDisplayJsonRoute
+  '/_app/demo/display/timeline': typeof AppDemoDisplayTimelineRoute
+  '/_app/demo/display/value-text': typeof AppDemoDisplayValueTextRoute
+  '/_app/demo/feedback/alert': typeof AppDemoFeedbackAlertRoute
+  '/_app/demo/feedback/empty-result': typeof AppDemoFeedbackEmptyResultRoute
+  '/_app/demo/forms/cascader': typeof AppDemoFormsCascaderRoute
+  '/_app/demo/forms/date-time': typeof AppDemoFormsDateTimeRoute
+  '/_app/demo/forms/input': typeof AppDemoFormsInputRoute
+  '/_app/demo/forms/number': typeof AppDemoFormsNumberRoute
+  '/_app/demo/forms/select': typeof AppDemoFormsSelectRoute
+  '/_app/demo/forms/tags': typeof AppDemoFormsTagsRoute
+  '/_app/demo/insights/charts': typeof AppDemoInsightsChartsRoute
+  '/_app/demo/insights/statistic': typeof AppDemoInsightsStatisticRoute
+  '/_app/demo/table/external': typeof AppDemoTableExternalRoute
+  '/_app/demo/table/multiple': typeof AppDemoTableMultipleRoute
+  '/_app/demo/table/row': typeof AppDemoTableRowRoute
   '/_app/demo/templates/detail': typeof AppDemoTemplatesDetailRoute
   '/_app/demo/templates/settings': typeof AppDemoTemplatesSettingsRoute
   '/_app/demo/templates/wizard': typeof AppDemoTemplatesWizardRoute
+  '/_app/demo/tree/tree': typeof AppDemoTreeTreeRoute
+  '/_app/demo/tree/tree-select': typeof AppDemoTreeTreeSelectRoute
   '/_app/system/email-templates/$templateKey': typeof AppSystemEmailTemplatesTemplateKeyRoute
   '/_app/system/email-templates/': typeof AppSystemEmailTemplatesIndexRoute
   '/_app/system/roles/': typeof AppSystemRolesIndexRoute
@@ -259,18 +512,45 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
-    | '/demo/templates'
-    | '/system/email-templates'
-    | '/system/logs'
+    | '/demo/advanced-forms'
     | '/demo/display'
+    | '/demo/feedback'
     | '/demo/forms'
     | '/demo/insights'
     | '/demo/table'
+    | '/demo/templates'
     | '/demo/tree'
+    | '/system/email-templates'
+    | '/system/logs'
     | '/account/'
+    | '/demo/advanced-forms/dependencies'
+    | '/demo/advanced-forms/dialog'
+    | '/demo/advanced-forms/drawer'
+    | '/demo/advanced-forms/layout'
+    | '/demo/advanced-forms/list'
+    | '/demo/advanced-forms/steps'
+    | '/demo/display/descriptions'
+    | '/demo/display/json'
+    | '/demo/display/timeline'
+    | '/demo/display/value-text'
+    | '/demo/feedback/alert'
+    | '/demo/feedback/empty-result'
+    | '/demo/forms/cascader'
+    | '/demo/forms/date-time'
+    | '/demo/forms/input'
+    | '/demo/forms/number'
+    | '/demo/forms/select'
+    | '/demo/forms/tags'
+    | '/demo/insights/charts'
+    | '/demo/insights/statistic'
+    | '/demo/table/external'
+    | '/demo/table/multiple'
+    | '/demo/table/row'
     | '/demo/templates/detail'
     | '/demo/templates/settings'
     | '/demo/templates/wizard'
+    | '/demo/tree/tree'
+    | '/demo/tree/tree-select'
     | '/system/email-templates/$templateKey'
     | '/system/email-templates/'
     | '/system/roles/'
@@ -285,17 +565,44 @@ export interface FileRouteTypes {
     | '/password-setup'
     | '/reset-password'
     | '/sign-in'
-    | '/demo/templates'
-    | '/system/logs'
+    | '/demo/advanced-forms'
     | '/demo/display'
+    | '/demo/feedback'
     | '/demo/forms'
     | '/demo/insights'
     | '/demo/table'
+    | '/demo/templates'
     | '/demo/tree'
+    | '/system/logs'
     | '/account'
+    | '/demo/advanced-forms/dependencies'
+    | '/demo/advanced-forms/dialog'
+    | '/demo/advanced-forms/drawer'
+    | '/demo/advanced-forms/layout'
+    | '/demo/advanced-forms/list'
+    | '/demo/advanced-forms/steps'
+    | '/demo/display/descriptions'
+    | '/demo/display/json'
+    | '/demo/display/timeline'
+    | '/demo/display/value-text'
+    | '/demo/feedback/alert'
+    | '/demo/feedback/empty-result'
+    | '/demo/forms/cascader'
+    | '/demo/forms/date-time'
+    | '/demo/forms/input'
+    | '/demo/forms/number'
+    | '/demo/forms/select'
+    | '/demo/forms/tags'
+    | '/demo/insights/charts'
+    | '/demo/insights/statistic'
+    | '/demo/table/external'
+    | '/demo/table/multiple'
+    | '/demo/table/row'
     | '/demo/templates/detail'
     | '/demo/templates/settings'
     | '/demo/templates/wizard'
+    | '/demo/tree/tree'
+    | '/demo/tree/tree-select'
     | '/system/email-templates/$templateKey'
     | '/system/email-templates'
     | '/system/roles'
@@ -312,18 +619,45 @@ export interface FileRouteTypes {
     | '/_guest/reset-password'
     | '/_guest/sign-in'
     | '/_app/'
-    | '/_app/demo/templates'
-    | '/_app/system/email-templates'
-    | '/_app/system/logs'
+    | '/_app/demo/advanced-forms'
     | '/_app/demo/display'
+    | '/_app/demo/feedback'
     | '/_app/demo/forms'
     | '/_app/demo/insights'
     | '/_app/demo/table'
+    | '/_app/demo/templates'
     | '/_app/demo/tree'
+    | '/_app/system/email-templates'
+    | '/_app/system/logs'
     | '/_app/account/'
+    | '/_app/demo/advanced-forms/dependencies'
+    | '/_app/demo/advanced-forms/dialog'
+    | '/_app/demo/advanced-forms/drawer'
+    | '/_app/demo/advanced-forms/layout'
+    | '/_app/demo/advanced-forms/list'
+    | '/_app/demo/advanced-forms/steps'
+    | '/_app/demo/display/descriptions'
+    | '/_app/demo/display/json'
+    | '/_app/demo/display/timeline'
+    | '/_app/demo/display/value-text'
+    | '/_app/demo/feedback/alert'
+    | '/_app/demo/feedback/empty-result'
+    | '/_app/demo/forms/cascader'
+    | '/_app/demo/forms/date-time'
+    | '/_app/demo/forms/input'
+    | '/_app/demo/forms/number'
+    | '/_app/demo/forms/select'
+    | '/_app/demo/forms/tags'
+    | '/_app/demo/insights/charts'
+    | '/_app/demo/insights/statistic'
+    | '/_app/demo/table/external'
+    | '/_app/demo/table/multiple'
+    | '/_app/demo/table/row'
     | '/_app/demo/templates/detail'
     | '/_app/demo/templates/settings'
     | '/_app/demo/templates/wizard'
+    | '/_app/demo/tree/tree'
+    | '/_app/demo/tree/tree-select'
     | '/_app/system/email-templates/$templateKey'
     | '/_app/system/email-templates/'
     | '/_app/system/roles/'
@@ -402,32 +736,46 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/demo/advanced-forms': {
+      id: '/_app/demo/advanced-forms'
+      path: '/demo/advanced-forms'
+      fullPath: '/demo/advanced-forms'
+      preLoaderRoute: typeof AppDemoAdvancedFormsRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/demo/display': {
       id: '/_app/demo/display'
       path: '/demo/display'
       fullPath: '/demo/display'
-      preLoaderRoute: typeof AppDemoDisplayRouteImport
+      preLoaderRoute: typeof AppDemoDisplayRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/_app/demo/feedback': {
+      id: '/_app/demo/feedback'
+      path: '/demo/feedback'
+      fullPath: '/demo/feedback'
+      preLoaderRoute: typeof AppDemoFeedbackRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/demo/forms': {
       id: '/_app/demo/forms'
       path: '/demo/forms'
       fullPath: '/demo/forms'
-      preLoaderRoute: typeof AppDemoFormsRouteImport
+      preLoaderRoute: typeof AppDemoFormsRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/demo/insights': {
       id: '/_app/demo/insights'
       path: '/demo/insights'
       fullPath: '/demo/insights'
-      preLoaderRoute: typeof AppDemoInsightsRouteImport
+      preLoaderRoute: typeof AppDemoInsightsRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/demo/table': {
       id: '/_app/demo/table'
       path: '/demo/table'
       fullPath: '/demo/table'
-      preLoaderRoute: typeof AppDemoTableRouteImport
+      preLoaderRoute: typeof AppDemoTableRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/demo/templates': {
@@ -441,7 +789,7 @@ declare module '@tanstack/react-router' {
       id: '/_app/demo/tree'
       path: '/demo/tree'
       fullPath: '/demo/tree'
-      preLoaderRoute: typeof AppDemoTreeRouteImport
+      preLoaderRoute: typeof AppDemoTreeRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/_app/system/email-templates': {
@@ -457,6 +805,167 @@ declare module '@tanstack/react-router' {
       fullPath: '/system/logs'
       preLoaderRoute: typeof AppSystemLogsRouteRouteImport
       parentRoute: typeof AppRouteRoute
+    }
+    '/_app/demo/advanced-forms/dependencies': {
+      id: '/_app/demo/advanced-forms/dependencies'
+      path: '/dependencies'
+      fullPath: '/demo/advanced-forms/dependencies'
+      preLoaderRoute: typeof AppDemoAdvancedFormsDependenciesRouteImport
+      parentRoute: typeof AppDemoAdvancedFormsRouteRoute
+    }
+    '/_app/demo/advanced-forms/dialog': {
+      id: '/_app/demo/advanced-forms/dialog'
+      path: '/dialog'
+      fullPath: '/demo/advanced-forms/dialog'
+      preLoaderRoute: typeof AppDemoAdvancedFormsDialogRouteImport
+      parentRoute: typeof AppDemoAdvancedFormsRouteRoute
+    }
+    '/_app/demo/advanced-forms/drawer': {
+      id: '/_app/demo/advanced-forms/drawer'
+      path: '/drawer'
+      fullPath: '/demo/advanced-forms/drawer'
+      preLoaderRoute: typeof AppDemoAdvancedFormsDrawerRouteImport
+      parentRoute: typeof AppDemoAdvancedFormsRouteRoute
+    }
+    '/_app/demo/advanced-forms/layout': {
+      id: '/_app/demo/advanced-forms/layout'
+      path: '/layout'
+      fullPath: '/demo/advanced-forms/layout'
+      preLoaderRoute: typeof AppDemoAdvancedFormsLayoutRouteImport
+      parentRoute: typeof AppDemoAdvancedFormsRouteRoute
+    }
+    '/_app/demo/advanced-forms/list': {
+      id: '/_app/demo/advanced-forms/list'
+      path: '/list'
+      fullPath: '/demo/advanced-forms/list'
+      preLoaderRoute: typeof AppDemoAdvancedFormsListRouteImport
+      parentRoute: typeof AppDemoAdvancedFormsRouteRoute
+    }
+    '/_app/demo/advanced-forms/steps': {
+      id: '/_app/demo/advanced-forms/steps'
+      path: '/steps'
+      fullPath: '/demo/advanced-forms/steps'
+      preLoaderRoute: typeof AppDemoAdvancedFormsStepsRouteImport
+      parentRoute: typeof AppDemoAdvancedFormsRouteRoute
+    }
+    '/_app/demo/display/descriptions': {
+      id: '/_app/demo/display/descriptions'
+      path: '/descriptions'
+      fullPath: '/demo/display/descriptions'
+      preLoaderRoute: typeof AppDemoDisplayDescriptionsRouteImport
+      parentRoute: typeof AppDemoDisplayRouteRoute
+    }
+    '/_app/demo/display/json': {
+      id: '/_app/demo/display/json'
+      path: '/json'
+      fullPath: '/demo/display/json'
+      preLoaderRoute: typeof AppDemoDisplayJsonRouteImport
+      parentRoute: typeof AppDemoDisplayRouteRoute
+    }
+    '/_app/demo/display/timeline': {
+      id: '/_app/demo/display/timeline'
+      path: '/timeline'
+      fullPath: '/demo/display/timeline'
+      preLoaderRoute: typeof AppDemoDisplayTimelineRouteImport
+      parentRoute: typeof AppDemoDisplayRouteRoute
+    }
+    '/_app/demo/display/value-text': {
+      id: '/_app/demo/display/value-text'
+      path: '/value-text'
+      fullPath: '/demo/display/value-text'
+      preLoaderRoute: typeof AppDemoDisplayValueTextRouteImport
+      parentRoute: typeof AppDemoDisplayRouteRoute
+    }
+    '/_app/demo/feedback/alert': {
+      id: '/_app/demo/feedback/alert'
+      path: '/alert'
+      fullPath: '/demo/feedback/alert'
+      preLoaderRoute: typeof AppDemoFeedbackAlertRouteImport
+      parentRoute: typeof AppDemoFeedbackRouteRoute
+    }
+    '/_app/demo/feedback/empty-result': {
+      id: '/_app/demo/feedback/empty-result'
+      path: '/empty-result'
+      fullPath: '/demo/feedback/empty-result'
+      preLoaderRoute: typeof AppDemoFeedbackEmptyResultRouteImport
+      parentRoute: typeof AppDemoFeedbackRouteRoute
+    }
+    '/_app/demo/forms/cascader': {
+      id: '/_app/demo/forms/cascader'
+      path: '/cascader'
+      fullPath: '/demo/forms/cascader'
+      preLoaderRoute: typeof AppDemoFormsCascaderRouteImport
+      parentRoute: typeof AppDemoFormsRouteRoute
+    }
+    '/_app/demo/forms/date-time': {
+      id: '/_app/demo/forms/date-time'
+      path: '/date-time'
+      fullPath: '/demo/forms/date-time'
+      preLoaderRoute: typeof AppDemoFormsDateTimeRouteImport
+      parentRoute: typeof AppDemoFormsRouteRoute
+    }
+    '/_app/demo/forms/input': {
+      id: '/_app/demo/forms/input'
+      path: '/input'
+      fullPath: '/demo/forms/input'
+      preLoaderRoute: typeof AppDemoFormsInputRouteImport
+      parentRoute: typeof AppDemoFormsRouteRoute
+    }
+    '/_app/demo/forms/number': {
+      id: '/_app/demo/forms/number'
+      path: '/number'
+      fullPath: '/demo/forms/number'
+      preLoaderRoute: typeof AppDemoFormsNumberRouteImport
+      parentRoute: typeof AppDemoFormsRouteRoute
+    }
+    '/_app/demo/forms/select': {
+      id: '/_app/demo/forms/select'
+      path: '/select'
+      fullPath: '/demo/forms/select'
+      preLoaderRoute: typeof AppDemoFormsSelectRouteImport
+      parentRoute: typeof AppDemoFormsRouteRoute
+    }
+    '/_app/demo/forms/tags': {
+      id: '/_app/demo/forms/tags'
+      path: '/tags'
+      fullPath: '/demo/forms/tags'
+      preLoaderRoute: typeof AppDemoFormsTagsRouteImport
+      parentRoute: typeof AppDemoFormsRouteRoute
+    }
+    '/_app/demo/insights/charts': {
+      id: '/_app/demo/insights/charts'
+      path: '/charts'
+      fullPath: '/demo/insights/charts'
+      preLoaderRoute: typeof AppDemoInsightsChartsRouteImport
+      parentRoute: typeof AppDemoInsightsRouteRoute
+    }
+    '/_app/demo/insights/statistic': {
+      id: '/_app/demo/insights/statistic'
+      path: '/statistic'
+      fullPath: '/demo/insights/statistic'
+      preLoaderRoute: typeof AppDemoInsightsStatisticRouteImport
+      parentRoute: typeof AppDemoInsightsRouteRoute
+    }
+    '/_app/demo/table/external': {
+      id: '/_app/demo/table/external'
+      path: '/external'
+      fullPath: '/demo/table/external'
+      preLoaderRoute: typeof AppDemoTableExternalRouteImport
+      parentRoute: typeof AppDemoTableRouteRoute
+    }
+    '/_app/demo/table/multiple': {
+      id: '/_app/demo/table/multiple'
+      path: '/multiple'
+      fullPath: '/demo/table/multiple'
+      preLoaderRoute: typeof AppDemoTableMultipleRouteImport
+      parentRoute: typeof AppDemoTableRouteRoute
+    }
+    '/_app/demo/table/row': {
+      id: '/_app/demo/table/row'
+      path: '/row'
+      fullPath: '/demo/table/row'
+      preLoaderRoute: typeof AppDemoTableRowRouteImport
+      parentRoute: typeof AppDemoTableRouteRoute
     }
     '/_app/demo/templates/detail': {
       id: '/_app/demo/templates/detail'
@@ -478,6 +987,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/demo/templates/wizard'
       preLoaderRoute: typeof AppDemoTemplatesWizardRouteImport
       parentRoute: typeof AppDemoTemplatesRouteRoute
+    }
+    '/_app/demo/tree/tree': {
+      id: '/_app/demo/tree/tree'
+      path: '/tree'
+      fullPath: '/demo/tree/tree'
+      preLoaderRoute: typeof AppDemoTreeTreeRouteImport
+      parentRoute: typeof AppDemoTreeRouteRoute
+    }
+    '/_app/demo/tree/tree-select': {
+      id: '/_app/demo/tree/tree-select'
+      path: '/tree-select'
+      fullPath: '/demo/tree/tree-select'
+      preLoaderRoute: typeof AppDemoTreeTreeSelectRouteImport
+      parentRoute: typeof AppDemoTreeRouteRoute
     }
     '/_app/system/email-templates/': {
       id: '/_app/system/email-templates/'
@@ -524,6 +1047,110 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppDemoAdvancedFormsRouteRouteChildren {
+  AppDemoAdvancedFormsDependenciesRoute: typeof AppDemoAdvancedFormsDependenciesRoute
+  AppDemoAdvancedFormsDialogRoute: typeof AppDemoAdvancedFormsDialogRoute
+  AppDemoAdvancedFormsDrawerRoute: typeof AppDemoAdvancedFormsDrawerRoute
+  AppDemoAdvancedFormsLayoutRoute: typeof AppDemoAdvancedFormsLayoutRoute
+  AppDemoAdvancedFormsListRoute: typeof AppDemoAdvancedFormsListRoute
+  AppDemoAdvancedFormsStepsRoute: typeof AppDemoAdvancedFormsStepsRoute
+}
+
+const AppDemoAdvancedFormsRouteRouteChildren: AppDemoAdvancedFormsRouteRouteChildren =
+  {
+    AppDemoAdvancedFormsDependenciesRoute:
+      AppDemoAdvancedFormsDependenciesRoute,
+    AppDemoAdvancedFormsDialogRoute: AppDemoAdvancedFormsDialogRoute,
+    AppDemoAdvancedFormsDrawerRoute: AppDemoAdvancedFormsDrawerRoute,
+    AppDemoAdvancedFormsLayoutRoute: AppDemoAdvancedFormsLayoutRoute,
+    AppDemoAdvancedFormsListRoute: AppDemoAdvancedFormsListRoute,
+    AppDemoAdvancedFormsStepsRoute: AppDemoAdvancedFormsStepsRoute,
+  }
+
+const AppDemoAdvancedFormsRouteRouteWithChildren =
+  AppDemoAdvancedFormsRouteRoute._addFileChildren(
+    AppDemoAdvancedFormsRouteRouteChildren,
+  )
+
+interface AppDemoDisplayRouteRouteChildren {
+  AppDemoDisplayDescriptionsRoute: typeof AppDemoDisplayDescriptionsRoute
+  AppDemoDisplayJsonRoute: typeof AppDemoDisplayJsonRoute
+  AppDemoDisplayTimelineRoute: typeof AppDemoDisplayTimelineRoute
+  AppDemoDisplayValueTextRoute: typeof AppDemoDisplayValueTextRoute
+}
+
+const AppDemoDisplayRouteRouteChildren: AppDemoDisplayRouteRouteChildren = {
+  AppDemoDisplayDescriptionsRoute: AppDemoDisplayDescriptionsRoute,
+  AppDemoDisplayJsonRoute: AppDemoDisplayJsonRoute,
+  AppDemoDisplayTimelineRoute: AppDemoDisplayTimelineRoute,
+  AppDemoDisplayValueTextRoute: AppDemoDisplayValueTextRoute,
+}
+
+const AppDemoDisplayRouteRouteWithChildren =
+  AppDemoDisplayRouteRoute._addFileChildren(AppDemoDisplayRouteRouteChildren)
+
+interface AppDemoFeedbackRouteRouteChildren {
+  AppDemoFeedbackAlertRoute: typeof AppDemoFeedbackAlertRoute
+  AppDemoFeedbackEmptyResultRoute: typeof AppDemoFeedbackEmptyResultRoute
+}
+
+const AppDemoFeedbackRouteRouteChildren: AppDemoFeedbackRouteRouteChildren = {
+  AppDemoFeedbackAlertRoute: AppDemoFeedbackAlertRoute,
+  AppDemoFeedbackEmptyResultRoute: AppDemoFeedbackEmptyResultRoute,
+}
+
+const AppDemoFeedbackRouteRouteWithChildren =
+  AppDemoFeedbackRouteRoute._addFileChildren(AppDemoFeedbackRouteRouteChildren)
+
+interface AppDemoFormsRouteRouteChildren {
+  AppDemoFormsCascaderRoute: typeof AppDemoFormsCascaderRoute
+  AppDemoFormsDateTimeRoute: typeof AppDemoFormsDateTimeRoute
+  AppDemoFormsInputRoute: typeof AppDemoFormsInputRoute
+  AppDemoFormsNumberRoute: typeof AppDemoFormsNumberRoute
+  AppDemoFormsSelectRoute: typeof AppDemoFormsSelectRoute
+  AppDemoFormsTagsRoute: typeof AppDemoFormsTagsRoute
+}
+
+const AppDemoFormsRouteRouteChildren: AppDemoFormsRouteRouteChildren = {
+  AppDemoFormsCascaderRoute: AppDemoFormsCascaderRoute,
+  AppDemoFormsDateTimeRoute: AppDemoFormsDateTimeRoute,
+  AppDemoFormsInputRoute: AppDemoFormsInputRoute,
+  AppDemoFormsNumberRoute: AppDemoFormsNumberRoute,
+  AppDemoFormsSelectRoute: AppDemoFormsSelectRoute,
+  AppDemoFormsTagsRoute: AppDemoFormsTagsRoute,
+}
+
+const AppDemoFormsRouteRouteWithChildren =
+  AppDemoFormsRouteRoute._addFileChildren(AppDemoFormsRouteRouteChildren)
+
+interface AppDemoInsightsRouteRouteChildren {
+  AppDemoInsightsChartsRoute: typeof AppDemoInsightsChartsRoute
+  AppDemoInsightsStatisticRoute: typeof AppDemoInsightsStatisticRoute
+}
+
+const AppDemoInsightsRouteRouteChildren: AppDemoInsightsRouteRouteChildren = {
+  AppDemoInsightsChartsRoute: AppDemoInsightsChartsRoute,
+  AppDemoInsightsStatisticRoute: AppDemoInsightsStatisticRoute,
+}
+
+const AppDemoInsightsRouteRouteWithChildren =
+  AppDemoInsightsRouteRoute._addFileChildren(AppDemoInsightsRouteRouteChildren)
+
+interface AppDemoTableRouteRouteChildren {
+  AppDemoTableExternalRoute: typeof AppDemoTableExternalRoute
+  AppDemoTableMultipleRoute: typeof AppDemoTableMultipleRoute
+  AppDemoTableRowRoute: typeof AppDemoTableRowRoute
+}
+
+const AppDemoTableRouteRouteChildren: AppDemoTableRouteRouteChildren = {
+  AppDemoTableExternalRoute: AppDemoTableExternalRoute,
+  AppDemoTableMultipleRoute: AppDemoTableMultipleRoute,
+  AppDemoTableRowRoute: AppDemoTableRowRoute,
+}
+
+const AppDemoTableRouteRouteWithChildren =
+  AppDemoTableRouteRoute._addFileChildren(AppDemoTableRouteRouteChildren)
+
 interface AppDemoTemplatesRouteRouteChildren {
   AppDemoTemplatesDetailRoute: typeof AppDemoTemplatesDetailRoute
   AppDemoTemplatesSettingsRoute: typeof AppDemoTemplatesSettingsRoute
@@ -540,6 +1167,19 @@ const AppDemoTemplatesRouteRouteWithChildren =
   AppDemoTemplatesRouteRoute._addFileChildren(
     AppDemoTemplatesRouteRouteChildren,
   )
+
+interface AppDemoTreeRouteRouteChildren {
+  AppDemoTreeTreeRoute: typeof AppDemoTreeTreeRoute
+  AppDemoTreeTreeSelectRoute: typeof AppDemoTreeTreeSelectRoute
+}
+
+const AppDemoTreeRouteRouteChildren: AppDemoTreeRouteRouteChildren = {
+  AppDemoTreeTreeRoute: AppDemoTreeTreeRoute,
+  AppDemoTreeTreeSelectRoute: AppDemoTreeTreeSelectRoute,
+}
+
+const AppDemoTreeRouteRouteWithChildren =
+  AppDemoTreeRouteRoute._addFileChildren(AppDemoTreeRouteRouteChildren)
 
 interface AppSystemEmailTemplatesRouteRouteChildren {
   AppSystemEmailTemplatesTemplateKeyRoute: typeof AppSystemEmailTemplatesTemplateKeyRoute
@@ -574,14 +1214,16 @@ const AppSystemLogsRouteRouteWithChildren =
 interface AppRouteRouteChildren {
   AppSplatRoute: typeof AppSplatRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppDemoAdvancedFormsRouteRoute: typeof AppDemoAdvancedFormsRouteRouteWithChildren
+  AppDemoDisplayRouteRoute: typeof AppDemoDisplayRouteRouteWithChildren
+  AppDemoFeedbackRouteRoute: typeof AppDemoFeedbackRouteRouteWithChildren
+  AppDemoFormsRouteRoute: typeof AppDemoFormsRouteRouteWithChildren
+  AppDemoInsightsRouteRoute: typeof AppDemoInsightsRouteRouteWithChildren
+  AppDemoTableRouteRoute: typeof AppDemoTableRouteRouteWithChildren
   AppDemoTemplatesRouteRoute: typeof AppDemoTemplatesRouteRouteWithChildren
+  AppDemoTreeRouteRoute: typeof AppDemoTreeRouteRouteWithChildren
   AppSystemEmailTemplatesRouteRoute: typeof AppSystemEmailTemplatesRouteRouteWithChildren
   AppSystemLogsRouteRoute: typeof AppSystemLogsRouteRouteWithChildren
-  AppDemoDisplayRoute: typeof AppDemoDisplayRoute
-  AppDemoFormsRoute: typeof AppDemoFormsRoute
-  AppDemoInsightsRoute: typeof AppDemoInsightsRoute
-  AppDemoTableRoute: typeof AppDemoTableRoute
-  AppDemoTreeRoute: typeof AppDemoTreeRoute
   AppAccountIndexRoute: typeof AppAccountIndexRoute
   AppSystemRolesIndexRoute: typeof AppSystemRolesIndexRoute
   AppSystemUsersIndexRoute: typeof AppSystemUsersIndexRoute
@@ -590,15 +1232,17 @@ interface AppRouteRouteChildren {
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSplatRoute: AppSplatRoute,
   AppIndexRoute: AppIndexRoute,
+  AppDemoAdvancedFormsRouteRoute: AppDemoAdvancedFormsRouteRouteWithChildren,
+  AppDemoDisplayRouteRoute: AppDemoDisplayRouteRouteWithChildren,
+  AppDemoFeedbackRouteRoute: AppDemoFeedbackRouteRouteWithChildren,
+  AppDemoFormsRouteRoute: AppDemoFormsRouteRouteWithChildren,
+  AppDemoInsightsRouteRoute: AppDemoInsightsRouteRouteWithChildren,
+  AppDemoTableRouteRoute: AppDemoTableRouteRouteWithChildren,
   AppDemoTemplatesRouteRoute: AppDemoTemplatesRouteRouteWithChildren,
+  AppDemoTreeRouteRoute: AppDemoTreeRouteRouteWithChildren,
   AppSystemEmailTemplatesRouteRoute:
     AppSystemEmailTemplatesRouteRouteWithChildren,
   AppSystemLogsRouteRoute: AppSystemLogsRouteRouteWithChildren,
-  AppDemoDisplayRoute: AppDemoDisplayRoute,
-  AppDemoFormsRoute: AppDemoFormsRoute,
-  AppDemoInsightsRoute: AppDemoInsightsRoute,
-  AppDemoTableRoute: AppDemoTableRoute,
-  AppDemoTreeRoute: AppDemoTreeRoute,
   AppAccountIndexRoute: AppAccountIndexRoute,
   AppSystemRolesIndexRoute: AppSystemRolesIndexRoute,
   AppSystemUsersIndexRoute: AppSystemUsersIndexRoute,

@@ -20,6 +20,7 @@ import {
   SelectContent,
   SelectItem,
 } from "#/components/ui/select.tsx";
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 import { FormStateInspector } from "#/routes/_app/demo/-components/form-state-inspector/form-state-inspector.tsx";
 const EXAMPLES = [
   "multiple",
@@ -195,40 +196,11 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
   }
   const maximum = example === "multiple" || example === "retained" ? 3 : undefined;
   return (
-    <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid min-w-0 grid-cols-1 gap-3">
       <section
         className="min-w-0 rounded-xl border bg-card p-5 sm:p-6"
         aria-labelledby={`${id}-title`}
       >
-        <div className="mb-5 flex min-w-0 flex-wrap items-center gap-3">
-          <label htmlFor={`${id}-example`} className="text-sm">
-            {t("formDemo.cascaderFields.example")}
-          </label>
-          <Select
-            value={example}
-            onValueChange={(value) => {
-              const selected = EXAMPLES.find((item) => item === value);
-              if (!selected) {
-                return;
-              }
-              setExample(selected);
-              form.reset(valuesFor(selected), { keepDefaultValues: true });
-              setSubmitted(null);
-              setSuccessful(false);
-            }}
-          >
-            <SelectTrigger id={`${id}-example`} className="max-w-full min-w-0">
-              <SelectValue>{t(`formDemo.cascaderFields.examples.${example}`)}</SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {EXAMPLES.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {t(`formDemo.cascaderFields.examples.${item}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
         <h2 id={`${id}-title`} className="text-lg font-semibold">
           {t(`formDemo.cascaderFields.titles.${example}`)}
         </h2>
@@ -297,6 +269,37 @@ export function CascaderDemo({ config }: { config: TenonFormConfig }) {
             </div>
           </TenonForm>
         </TenonFormConfigProvider>
+        <div className="mt-5 border-t pt-4">
+          <DemoSheet title={t("formDemo.options")}>
+            <label htmlFor={`${id}-example`} className="text-sm">
+              {t("formDemo.cascaderFields.example")}
+            </label>
+            <Select
+              value={example}
+              onValueChange={(value) => {
+                const selected = EXAMPLES.find((item) => item === value);
+                if (!selected) {
+                  return;
+                }
+                setExample(selected);
+                form.reset(valuesFor(selected), { keepDefaultValues: true });
+                setSubmitted(null);
+                setSuccessful(false);
+              }}
+            >
+              <SelectTrigger id={`${id}-example`} className="max-w-full min-w-0">
+                <SelectValue>{t(`formDemo.cascaderFields.examples.${example}`)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {EXAMPLES.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {t(`formDemo.cascaderFields.examples.${item}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </DemoSheet>
+        </div>
         {example === "retained" && (
           <div className="mt-5 flex flex-wrap gap-2 border-t pt-4">
             <Button

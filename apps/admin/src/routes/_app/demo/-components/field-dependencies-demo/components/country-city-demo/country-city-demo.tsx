@@ -149,7 +149,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
     setIsSuccessful(true);
   });
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-3">
       <section
         className="min-w-0 rounded-xl border bg-card p-5 sm:p-6"
         aria-labelledby="dependency-location-title"
@@ -218,7 +218,7 @@ export function CountryCityDemo({ config }: { config: TenonFormConfig }) {
             </div>
           </TenonForm>
         </TenonFormConfigProvider>
-        <details open className="mt-6 border-t pt-4">
+        <details className="mt-6 border-t pt-4">
           <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
             {t("formDemo.dependencyFields.locationScenarios")}
           </summary>

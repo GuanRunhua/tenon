@@ -4,14 +4,22 @@ import { CreateTagExample } from "./components/create-tag-example/create-tag-exa
 import { EditRecordExample } from "./components/edit-record-example/edit-record-example.tsx";
 import { ItemTableExample } from "./components/item-table-example/item-table-example.tsx";
 
-// Three business overlays opened through the route-level opener; every write is simulated locally.
-export function OverlayFormsDemo({ config }: { config: TenonFormConfig }) {
+// Both pages use the route-level opener and simulate writes locally.
+export function OverlayFormsDemo({
+  config,
+  kind,
+}: {
+  config: TenonFormConfig;
+  kind: "drawer" | "dialog";
+}) {
   // Overlays take the page's presentation; each sets readOnly and disabled for its own workflow.
   const { readOnly, disabled, stepperOrientation, ...formConfig } = config;
+  if (kind === "drawer") {
+    return <ItemTableExample config={config} formConfig={formConfig} />;
+  }
   return (
     <div className="grid gap-5">
       <EditRecordExample formConfig={formConfig} />
-      <ItemTableExample config={config} formConfig={formConfig} />
       <CreateTagExample formConfig={formConfig} />
     </div>
   );

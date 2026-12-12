@@ -26,7 +26,7 @@ export function MultipleTreeSelectExample({ options }: { options: TreeDemoOption
     <DemoBlock
       title={t("treeDemo.treeSelect.multiple.title")}
       description={t("treeDemo.treeSelect.multiple.description")}
-      tools={
+      settings={
         <DemoSelect
           label={t("treeDemo.props.checkedStrategy")}
           value={strategy}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonJsonViewer } from "#/components/tenon/tenon-json-viewer/tenon-json-viewer.tsx";
@@ -10,9 +11,7 @@ type FormStateInspectorProps = {
   selection?: { description: string; formattedValue: string };
 };
 
-// Every Demo stage shows its native model and last submitted payload the same way, fully expanded
-// in the JSON viewer: null stays visible and an absent key is left out. A payload not submitted yet
-// reads as the empty value.
+// Defer formatting live form values until the disclosure is open.
 export function FormStateInspector({
   description,
   model,
@@ -20,8 +19,32 @@ export function FormStateInspector({
   selection,
 }: FormStateInspectorProps) {
   const { t } = useTranslation(["demo"]);
+  const [isOpen, setIsOpen] = useState(false);
   return (
-    <aside className="rounded-xl border bg-card p-5" aria-label={t("formDemo.inspector")}>
+    <details
+      className="min-w-0 rounded-xl border bg-card"
+      onToggle={(event) => setIsOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer rounded-xl px-5 py-3 text-sm font-medium pointer-coarse:min-h-11">
+        {t("formDemo.inspect")}
+      </summary>
+      {isOpen && (
+        <FormStateContent
+          description={description}
+          model={model}
+          payload={payload}
+          selection={selection}
+        />
+      )}
+    </details>
+  );
+}
+
+// Distinguish the live model and formatted selection from the last submitted payload.
+function FormStateContent({ description, model, payload, selection }: FormStateInspectorProps) {
+  const { t } = useTranslation(["demo"]);
+  return (
+    <div className="border-t p-5">
       <h2 className="font-semibold">{t("formDemo.model")}</h2>
       <p className="mt-1 mb-3 text-xs text-muted-foreground">{description}</p>
       <div data-demo-model="">
@@ -58,6 +81,6 @@ export function FormStateInspector({
           />
         )}
       </div>
-    </aside>
+    </div>
   );
 }

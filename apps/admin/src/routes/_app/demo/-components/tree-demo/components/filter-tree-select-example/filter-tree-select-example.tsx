@@ -35,7 +35,7 @@ export function FilterTreeSelectExample({ options }: { options: TreeDemoOptions 
       title={t("treeDemo.treeSelect.filter.title")}
       description={t("treeDemo.treeSelect.filter.description")}
     >
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-3">
         <div className="min-w-0 overflow-hidden rounded-xl border">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b p-3">
             <div className="w-full sm:w-72">
@@ -79,7 +79,14 @@ export function FilterTreeSelectExample({ options }: { options: TreeDemoOptions 
             </TableBody>
           </Table>
         </div>
-        <DemoReadout label={t("treeDemo.treeSelect.filter.request")} value={{ unitIds }} />
+        <details>
+          <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
+            {t("formDemo.inspect")}
+          </summary>
+          <div className="mt-3">
+            <DemoReadout label={t("treeDemo.treeSelect.filter.request")} value={{ unitIds }} />
+          </div>
+        </details>
       </div>
     </DemoBlock>
   );

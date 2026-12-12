@@ -2,7 +2,7 @@
 
 ## 1. Scope / Trigger
 
-Use [TenonStepsForm](../../../apps/admin/src/components/tenon/tenon-steps-form/tenon-steps-form.tsx) for fixed-order business entry over one existing native `useForm`. It composes the semantic TenonForm owner; do not nest another form. Pages still render fields through the form's members, such as `form.Input`. The usable example is `/demo/forms#steps`; its write and file transport are explicitly simulated.
+Use [TenonStepsForm](../../../apps/admin/src/components/tenon/tenon-steps-form/tenon-steps-form.tsx) for fixed-order business entry over one existing native `useForm`. It composes the semantic TenonForm owner; do not nest another form. Pages still render fields through the form's members, such as `form.Input`. The usable example is `/demo/advanced-forms/steps`; its write and file transport are explicitly simulated.
 
 ## 2. Signatures
 

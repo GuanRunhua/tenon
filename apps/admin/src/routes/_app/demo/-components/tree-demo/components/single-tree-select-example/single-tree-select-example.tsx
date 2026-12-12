@@ -37,7 +37,7 @@ export function SingleTreeSelectExample({
     <DemoBlock
       title={t("treeDemo.treeSelect.single.title")}
       description={t("treeDemo.treeSelect.single.description")}
-      tools={
+      settings={
         <>
           <DemoSelect
             label={t("treeDemo.treeSelect.display")}

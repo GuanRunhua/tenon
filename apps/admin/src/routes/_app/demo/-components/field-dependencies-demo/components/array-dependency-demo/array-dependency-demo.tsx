@@ -90,7 +90,7 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
             )
           : "—";
         return (
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="grid grid-cols-1 gap-3">
             <section
               className="min-w-0 rounded-xl border bg-card p-5 sm:p-6"
               aria-labelledby="dependency-amounts-title"
@@ -305,7 +305,7 @@ export function ArrayDependencyDemo({ config }: { config: TenonFormConfig }) {
               <p className="mt-3 text-xs text-muted-foreground">
                 {t("formDemo.dependencyFields.totalHint")}
               </p>
-              <details open className="mt-5 border-t pt-4">
+              <details className="mt-5 border-t pt-4">
                 <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
                   {t("formDemo.dependencyFields.timingScenarios")}
                 </summary>

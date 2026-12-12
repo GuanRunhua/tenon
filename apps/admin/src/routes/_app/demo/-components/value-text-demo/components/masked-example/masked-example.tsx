@@ -99,7 +99,7 @@ export function MaskedExample() {
     <DemoBlock
       title={t("displayDemo.valueText.maskedTitle")}
       description={t("displayDemo.valueText.maskedDescription")}
-      tools={
+      settings={
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={isRevealFailing} onCheckedChange={setIsRevealFailing} />
           {t("displayDemo.valueText.simulateRevealFailure")}

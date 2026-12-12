@@ -16,7 +16,7 @@ Routes, navigation, breadcrumbs or file placement: read [application structure](
 
 Users, Roles, operation-log, email delivery-log or email template pages: read [system routes](../../docs/admin/system-routes.md).
 
-The `/demo/table` and `/demo/insights` Demo pages: read [Demo routes](../../docs/admin/demo-routes.md).
+Component demos, their navigation or legacy links: read [Demo routes](../../docs/admin/demo-routes.md).
 
 Settings, detail or step-wizard pages: read [page templates](../../docs/admin/page-templates.md); Settings pages also read [TenonSettingsSections](../../docs/admin/contracts/tenon-settings-sections.md).
 

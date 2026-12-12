@@ -26,7 +26,7 @@ export const Route = createFileRoute("/_app/demo/templates/settings")({
   staticData: {
     title: "navigation.settingsTemplate",
     ns: ["demo"],
-    nav: { icon: RiSettings4Line, group: "demo", order: 0 },
+    nav: { icon: RiSettings4Line, group: "demo", order: 1 },
   },
   component: SettingsTemplatePage,
 });

@@ -96,7 +96,7 @@ export function DetailSheetExample() {
     <DemoBlock
       title={t("displayDemo.descriptions.sheetTitle")}
       description={t("displayDemo.descriptions.sheetDescription")}
-      tools={
+      settings={
         <DemoSelect
           label={t("displayDemo.descriptions.labelWidth")}
           value={labelWidth}

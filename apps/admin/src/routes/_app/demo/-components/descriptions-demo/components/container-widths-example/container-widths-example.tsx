@@ -32,7 +32,7 @@ export function ContainerWidthsExample<TData extends object>({
     <DemoBlock
       title={t("displayDemo.descriptions.widthsTitle")}
       description={t("displayDemo.descriptions.widthsDescription")}
-      tools={
+      settings={
         <DemoSelect
           label={t("displayDemo.descriptions.containerWidth")}
           value={width}

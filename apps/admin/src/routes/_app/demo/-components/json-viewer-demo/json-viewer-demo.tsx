@@ -50,7 +50,7 @@ export function JsonViewerDemo() {
       <DemoBlock
         title={t("insightsDemo.json.readoutTitle")}
         description={t("insightsDemo.json.readoutDescription")}
-        tools={
+        settings={
           <>
             <DemoSelect
               label={t("insightsDemo.json.depth")}

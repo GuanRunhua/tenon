@@ -20,7 +20,7 @@
   | Malformed canonical base/duplicate ID | Preserve raw records, expose structural feedback/summary even when hidden/read-only/disabled, allow explicit correction and independent valid array appends; never coalesce records or invent IDs. Later copies of a repeated ID are marked Duplicate and the field asks the user to remove them; removal is by position, so one copy can be removed. |
   | Thumbnail/Dialog load failure | Retain model and validity; use icon fallback or retry/close/original-file access. MIME alone controls original-image preview eligibility. |
 
-  The existing `/demo/forms#upload` stage uses real providers/model/reset/submit with an explicitly simulated adapter and fixed sample files. It proves frontend interaction only, with no backend storage, access authorization, cleanup or real-file persistence claim. Official shadcn Attachment/Progress are installed with existing dependencies; only Attachment's type-only React import and project Button alias differ from registry source, while vertical list/full-name/adaptive row/progress styles stay Upload-scoped. Default shared primitives remain available unchanged for other consumers.
+  The `/demo/forms/tags#upload` example uses real providers/model/reset/submit with an explicitly simulated adapter and fixed sample files. It proves frontend interaction only, with no backend storage, access authorization, cleanup or real-file persistence claim. Official shadcn Attachment/Progress are installed with existing dependencies; only Attachment's type-only React import and project Button alias differ from registry source, while vertical list/full-name/adaptive row/progress styles stay Upload-scoped. Default shared primitives remain available unchanged for other consumers.
 
 ## Visual design
 

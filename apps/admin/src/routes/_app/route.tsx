@@ -15,6 +15,7 @@ import { DialogProvider } from "./-components/dialog-provider/dialog-provider.ts
 import { usePermissionSync } from "./-hooks/use-permission-sync.ts";
 import { getAccountAbility } from "./-utils/account-ability.util.ts";
 import { redirectFromMenuParent } from "./-utils/menu-parent-redirect.util.ts";
+import { redirectLegacyDemo } from "./demo/-utils/legacy-demo.util.ts";
 
 let hasSweptTableSettings = false;
 
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/_app")({
     const ability = getAccountAbility(me.permissions);
     // The router is out of reach here, so the menu comes from this layout's own route objects.
     const routes = listDescendantRoutes(Route);
+    redirectLegacyDemo(location.pathname, location.hash);
     const emptyMenuParentId = redirectFromMenuParent({ matches, routes, ability });
     return { me, ability, emptyMenuParentId };
   },

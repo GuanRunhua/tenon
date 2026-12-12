@@ -48,7 +48,7 @@ export function FormTreeSelectExample({
     <DemoBlock
       title={t("treeDemo.treeSelect.form.title")}
       description={t("treeDemo.treeSelect.form.description")}
-      tools={
+      settings={
         <>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={isReadOnly} onCheckedChange={setIsReadOnly} />
@@ -61,7 +61,7 @@ export function FormTreeSelectExample({
         </>
       }
     >
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4">
         <TenonForm<StaffModel> form={form} layout="horizontal" readOnly={isReadOnly}>
           <FieldGroup>
             <form.Input name="name" label={t("treeDemo.treeSelect.form.name")} />
@@ -95,14 +95,26 @@ export function FormTreeSelectExample({
             </Button>
           </div>
         </TenonForm>
-        <div className="grid min-w-0 content-start gap-3">
-          <form.Subscribe selector={(state) => state.values}>
-            {(values) => <DemoReadout label={t("treeDemo.treeSelect.form.model")} value={values} />}
-          </form.Subscribe>
-          {submitted && (
-            <DemoReadout label={t("treeDemo.treeSelect.form.submitted")} value={submitted} />
-          )}
-        </div>
+        {submitted && (
+          <p role="status" className="text-sm text-tn-success-fg">
+            {t("formDemo.submitted")}
+          </p>
+        )}
+        <details>
+          <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
+            {t("formDemo.inspect")}
+          </summary>
+          <div className="mt-3 grid min-w-0 gap-3">
+            <form.Subscribe selector={(state) => state.values}>
+              {(values) => (
+                <DemoReadout label={t("treeDemo.treeSelect.form.model")} value={values} />
+              )}
+            </form.Subscribe>
+            {submitted && (
+              <DemoReadout label={t("treeDemo.treeSelect.form.submitted")} value={submitted} />
+            )}
+          </div>
+        </details>
       </div>
     </DemoBlock>
   );

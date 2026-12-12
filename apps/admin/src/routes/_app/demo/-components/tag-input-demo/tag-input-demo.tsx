@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 import { FormStateInspector } from "#/routes/_app/demo/-components/form-state-inspector/form-state-inspector.tsx";
 
 type TagDemoModel = { tags: string[] | null };
@@ -46,7 +47,7 @@ export function TagInputDemo({ config }: { config: TenonFormConfig }) {
     setIsSuccessful(false);
   }
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-3">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-tags-title">
         <h2 id="demo-tags-title" className="text-lg font-semibold">
           {t("formDemo.tagFields.form")}
@@ -54,58 +55,62 @@ export function TagInputDemo({ config }: { config: TenonFormConfig }) {
         <p className="mt-1 mb-5 text-sm text-muted-foreground">
           {t("formDemo.tagFields.configuration")}
         </p>
-        <div className="mb-5 grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">
-            {t("formDemo.tagFields.tone")}
-            <Select
-              value={tone}
-              onValueChange={(value) => setTone(TONES.find((item) => item === value) ?? "warning")}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue>{t(`formDemo.tagFields.tones.${tone}`)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {TONES.map((item) => (
-                  <SelectItem key={item} value={item}>
-                    {t(`formDemo.tagFields.tones.${item}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={allowClear}
-              onCheckedChange={(checked) => setAllowClear(checked === true)}
-            />
-            {t("formDemo.tagFields.allowClear")}
-          </label>
-          {(["duplicate", "empty_string"] as const).map((condition) => (
-            <label key={condition} className="flex items-center gap-2 text-sm">
+        <div className="mb-5">
+          <DemoSheet title={t("formDemo.options")}>
+            <label className="grid gap-1 text-sm">
+              {t("formDemo.tagFields.tone")}
+              <Select
+                value={tone}
+                onValueChange={(value) =>
+                  setTone(TONES.find((item) => item === value) ?? "warning")
+                }
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>{t(`formDemo.tagFields.tones.${tone}`)}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {TONES.map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {t(`formDemo.tagFields.tones.${item}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </label>
+            <label className="flex items-center gap-2 text-sm">
               <Checkbox
-                checked={allow.includes(condition)}
+                checked={allowClear}
+                onCheckedChange={(checked) => setAllowClear(checked === true)}
+              />
+              {t("formDemo.tagFields.allowClear")}
+            </label>
+            {(["duplicate", "empty_string"] as const).map((condition) => (
+              <label key={condition} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={allow.includes(condition)}
+                  onCheckedChange={(checked) => {
+                    setAllow((previous) =>
+                      checked
+                        ? [...previous, condition]
+                        : previous.filter((item) => item !== condition),
+                    );
+                    setIsSuccessful(false);
+                  }}
+                />
+                {t(`formDemo.tagFields.allow_${condition}`)}
+              </label>
+            ))}
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={hidden}
                 onCheckedChange={(checked) => {
-                  setAllow((previous) =>
-                    checked
-                      ? [...previous, condition]
-                      : previous.filter((item) => item !== condition),
-                  );
+                  setHidden(checked === true);
                   setIsSuccessful(false);
                 }}
               />
-              {t(`formDemo.tagFields.allow_${condition}`)}
+              {t("formDemo.tagFields.hidden")}
             </label>
-          ))}
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={hidden}
-              onCheckedChange={(checked) => {
-                setHidden(checked === true);
-                setIsSuccessful(false);
-              }}
-            />
-            {t("formDemo.tagFields.hidden")}
-          </label>
+          </DemoSheet>
         </div>
         <TenonFormConfigProvider layout="vertical">
           <TenonForm

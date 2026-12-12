@@ -1,6 +1,7 @@
 import { MotionConfig } from "motion/react";
 import { I18nextProvider } from "react-i18next";
-import { cdp, page } from "vite-plus/test/browser";
+import { expect } from "vite-plus/test";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 
 import type { TenonFormConfig } from "#/components/tenon/tenon-form/hooks/use-tenon-form-config.ts";
@@ -26,6 +27,15 @@ export async function renderFormListDemo({
     </div>
   );
   const screen = await render(demo(config));
+  const disclosure = page.getByText("View data", { exact: true }).element();
+  if (!(disclosure instanceof HTMLElement)) {
+    throw new Error("Missing form data disclosure");
+  }
+  disclosure.focus({ preventScroll: true });
+  await userEvent.keyboard("{Enter}");
+  await expect
+    .element(page.getByRole("group", { name: "Current model", exact: true }))
+    .toBeVisible();
   return { rerender: (next: TenonFormConfig) => screen.rerender(demo(next)) };
 }
 

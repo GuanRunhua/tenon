@@ -114,7 +114,7 @@ export function BasicInputsDemo({ config }: { config: TenonFormConfig }) {
     },
   });
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-3">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-basic-title">
         <h2 id="demo-basic-title" className="text-lg font-semibold">
           {t("formDemo.basicInputs.form")}

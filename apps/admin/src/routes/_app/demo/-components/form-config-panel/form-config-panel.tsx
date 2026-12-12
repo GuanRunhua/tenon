@@ -15,12 +15,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "#/components/ui/select.tsx";
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 import { formPreferencesFieldsSchema } from "@tenon/contracts/schemas";
 
 type FormConfigPanelProps = {
   config: TenonFormConfig;
   onChange: (config: TenonFormConfig) => void;
-  // Whether the stage shows Select fields, whose Form-level settings then join the panel.
+  // Expose the Select virtualization override only alongside its example.
   hasSelectSettings: boolean;
   hasRadioSettings?: boolean;
   hasUploadSettings?: boolean;
@@ -93,11 +94,7 @@ export function FormConfigPanel({
       DESCRIPTIONS[key].position === config.description.position,
   );
   return (
-    <div
-      role="group"
-      aria-label={t("formDemo.formConfig")}
-      className="mb-5 grid gap-x-6 gap-y-3 rounded-xl border bg-card px-4 py-3 sm:grid-cols-2 lg:grid-cols-3"
-    >
+    <DemoSheet title={t("formDemo.formConfig")}>
       {CHOICE_KEYS.map((key) => (
         <ConfigSelect
           key={key}
@@ -323,7 +320,7 @@ export function FormConfigPanel({
         />
         {t("formDemo.disabled")}
       </label>
-    </div>
+    </DemoSheet>
   );
 }
 

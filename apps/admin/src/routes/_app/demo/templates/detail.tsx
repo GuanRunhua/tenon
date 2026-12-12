@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_app/demo/templates/detail")({
   staticData: {
     title: "navigation.detailTemplate",
     ns: ["demo"],
-    nav: { icon: RiProfileLine, group: "demo", order: 1 },
+    nav: { icon: RiProfileLine, group: "demo", order: 0 },
   },
   component: DetailTemplatePage,
 });

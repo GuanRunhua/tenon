@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 export const Route = createFileRoute("/_app/demo/templates")({
   staticData: {
     title: "navigation.templatesDemo",
-    nav: { icon: RiLayoutMasonryLine, group: "demo", order: 5 },
+    tab: false,
+    nav: { icon: RiLayoutMasonryLine, group: "demo", order: 7 },
   },
 });

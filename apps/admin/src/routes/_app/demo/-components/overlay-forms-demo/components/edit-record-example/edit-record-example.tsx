@@ -6,6 +6,7 @@ import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 
 import type { OverlayDemoFormConfig } from "../../types/overlay-forms-demo.types.ts";
 import { MemberDialog } from "./components/member-dialog/member-dialog.tsx";
@@ -46,23 +47,6 @@ export function EditRecordExample({ formConfig }: { formConfig: OverlayDemoFormC
     <DemoBlock
       title={t("formDemo.overlayFields.edit.title")}
       description={t("formDemo.overlayFields.edit.description")}
-      tools={
-        <>
-          <DemoSelect
-            label={t("formDemo.overlayFields.edit.saveResult")}
-            value={saveResult}
-            items={SAVE_RESULTS.map((value) => ({
-              value,
-              label: t(`formDemo.overlayFields.edit.results.${value}`),
-            }))}
-            onChange={setSaveResult}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox checked={isReadOnly} onCheckedChange={(checked) => setIsReadOnly(checked)} />
-            {t("formDemo.overlayFields.edit.readOnly")}
-          </label>
-        </>
-      }
     >
       <div className="flex items-center gap-3 rounded-lg border p-3">
         <div className="min-w-0 flex-1">
@@ -80,6 +64,23 @@ export function EditRecordExample({ formConfig }: { formConfig: OverlayDemoFormC
           {t("formDemo.overlayFields.edit.saved", { name: savedName })}
         </p>
       )}
+      <div className="mt-4">
+        <DemoSheet title={t("formDemo.options")}>
+          <DemoSelect
+            label={t("formDemo.overlayFields.edit.saveResult")}
+            value={saveResult}
+            items={SAVE_RESULTS.map((value) => ({
+              value,
+              label: t(`formDemo.overlayFields.edit.results.${value}`),
+            }))}
+            onChange={setSaveResult}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={isReadOnly} onCheckedChange={(checked) => setIsReadOnly(checked)} />
+            {t("formDemo.overlayFields.edit.readOnly")}
+          </label>
+        </DemoSheet>
+      </div>
     </DemoBlock>
   );
 }

@@ -115,7 +115,7 @@ export function TimelineDemo() {
       <DemoBlock
         title={t("insightsDemo.timeline.columnTitle")}
         description={t("insightsDemo.timeline.columnDescription")}
-        tools={
+        settings={
           <DemoSelect
             label={t("insightsDemo.timeline.containerWidth")}
             value={width}

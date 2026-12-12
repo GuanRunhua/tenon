@@ -6,6 +6,7 @@ import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { DemoBlock } from "#/routes/_app/demo/-components/demo-block/demo-block.tsx";
 import { DemoSelect } from "#/routes/_app/demo/-components/demo-select/demo-select.tsx";
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 
 import { ChartCard } from "./components/chart-card/chart-card.tsx";
 import {
@@ -133,12 +134,17 @@ export function ChartDemo() {
           title={t("insightsDemo.charts.barTitle")}
           description={t("insightsDemo.charts.barDescription")}
           tools={
-            <DemoSelect
-              label={t("insightsDemo.charts.layout")}
-              value={layout}
-              items={LAYOUTS.map((value) => ({ value, label: t(`insightsDemo.charts.${value}`) }))}
-              onChange={setLayout}
-            />
+            <DemoSheet title={t("formDemo.options")}>
+              <DemoSelect
+                label={t("insightsDemo.charts.layout")}
+                value={layout}
+                items={LAYOUTS.map((value) => ({
+                  value,
+                  label: t(`insightsDemo.charts.${value}`),
+                }))}
+                onChange={setLayout}
+              />
+            </DemoSheet>
           }
         >
           <TenonChart
@@ -221,7 +227,7 @@ export function ChartDemo() {
             </Button>
           }
         >
-          <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <DemoSheet title={t("formDemo.options")}>
             <DemoSelect
               label={t("insightsDemo.charts.chartType")}
               value={skeletonType}
@@ -237,7 +243,7 @@ export function ChartDemo() {
               items={DURATIONS.map((value) => ({ value, label: `${value}ms` }))}
               onChange={setDuration}
             />
-          </div>
+          </DemoSheet>
           {skeletonType === "donut" ? (
             <TenonChart
               type="donut"

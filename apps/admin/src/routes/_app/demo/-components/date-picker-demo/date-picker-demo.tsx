@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { TenonFormConfigProvider } from "#/components/tenon/tenon-form/components/tenon-form-config-provider/tenon-form-config-provider.tsx";
@@ -45,6 +45,7 @@ export function DatePickerDemo({
   showTime?: boolean;
 }) {
   const { t } = useTranslation(["demo", "common"]);
+  const titleId = useId();
   const [format, setFormat] = useState("");
   const [timeZone, setTimeZone] = useState("");
   const [allowClear, setAllowClear] = useState(true);
@@ -63,50 +64,11 @@ export function DatePickerDemo({
   const limits = { minDate: isBounded ? minimum : null, maxDate: isBounded ? maximum : null };
   const fieldCopyPrefix = showTime ? "formDemo.dateTimeFields" : "formDemo.dateFields";
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-date-title">
-        <h2 id="demo-date-title" className="text-lg font-semibold">
+    <div className="grid grid-cols-1 gap-3">
+      <section className="min-w-0 rounded-xl border bg-card p-4 sm:p-6" aria-labelledby={titleId}>
+        <h2 id={titleId} className="mb-5 text-lg font-semibold">
           {t(isRange ? `${fieldCopyPrefix}.rangeForm` : `${fieldCopyPrefix}.form`)}
         </h2>
-        <p className="mt-1 mb-5 text-sm text-muted-foreground">
-          {t(
-            showTime
-              ? "formDemo.dateTimeFields.configuration"
-              : "formDemo.dateFields.configuration",
-          )}
-        </p>
-        <div className="mb-5 grid gap-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">
-            {t("formDemo.dateFields.format")}
-            <Input
-              value={format}
-              placeholder="dd/MM/yyyy"
-              onChange={(event) => setFormat(event.target.value)}
-            />
-          </label>
-          <label className="grid gap-1 text-sm">
-            {t("formDemo.dateFields.timeZone")}
-            <Input
-              value={timeZone}
-              placeholder="Australia/Sydney"
-              onChange={(event) => setTimeZone(event.target.value)}
-            />
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={allowClear}
-              onCheckedChange={(checked) => setAllowClear(checked === true)}
-            />
-            {t("formDemo.dateFields.allowClear")}
-          </label>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={isBounded}
-              onCheckedChange={(checked) => setIsBounded(checked === true)}
-            />
-            {t("formDemo.dateFields.bounds")}
-          </label>
-        </div>
         <TenonFormConfigProvider date={{ format: "dd/MM/yyyy", timeZone: "Australia/Sydney" }}>
           <TenonForm
             form={form}
@@ -181,9 +143,53 @@ export function DatePickerDemo({
             </p>
           </TenonForm>
         </TenonFormConfigProvider>
-        <details className="mt-6 border-t pt-4">
-          <summary className="cursor-pointer text-sm font-medium">
-            {t("formDemo.dateFields.recovery")}
+        <details className="mt-5 border-t pt-3">
+          <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
+            {t("formDemo.options")}
+          </summary>
+          <p className="mt-3 mb-4 text-sm text-muted-foreground">
+            {t(
+              showTime
+                ? "formDemo.dateTimeFields.configuration"
+                : "formDemo.dateFields.configuration",
+            )}
+          </p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="grid gap-1 text-sm">
+              {t("formDemo.dateFields.format")}
+              <Input
+                value={format}
+                placeholder="dd/MM/yyyy"
+                onChange={(event) => setFormat(event.target.value)}
+              />
+            </label>
+            <label className="grid gap-1 text-sm">
+              {t("formDemo.dateFields.timeZone")}
+              <Input
+                value={timeZone}
+                placeholder="Australia/Sydney"
+                onChange={(event) => setTimeZone(event.target.value)}
+              />
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={allowClear}
+                onCheckedChange={(checked) => setAllowClear(checked === true)}
+              />
+              {t("formDemo.dateFields.allowClear")}
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox
+                checked={isBounded}
+                onCheckedChange={(checked) => setIsBounded(checked === true)}
+              />
+              {t("formDemo.dateFields.bounds")}
+            </label>
+          </div>
+        </details>
+        <details className="mt-3 border-t pt-3">
+          <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
+            {t("formDemo.recovery")}
           </summary>
           <p className="mt-3 text-sm text-muted-foreground">
             {t("formDemo.dateFields.recoveryDescription")}

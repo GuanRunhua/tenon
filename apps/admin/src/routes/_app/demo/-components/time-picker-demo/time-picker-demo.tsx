@@ -24,7 +24,7 @@ export function TimePickerDemo({ config }: { config: TenonFormConfig }) {
     },
   });
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid grid-cols-1 gap-3">
       <section className="rounded-xl border bg-card p-5 sm:p-6" aria-labelledby="demo-time-title">
         <h2 id="demo-time-title" className="text-lg font-semibold">
           {t("formDemo.timeFields.title")}
@@ -71,6 +71,18 @@ export function TimePickerDemo({ config }: { config: TenonFormConfig }) {
             >
               {t("formDemo.reset")}
             </Button>
+            {successful && (
+              <span role="status" className="text-sm text-tn-success-fg">
+                {t("formDemo.submitted")}
+              </span>
+            )}
+          </div>
+        </TenonForm>
+        <details className="mt-5 border-t pt-3">
+          <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
+            {t("formDemo.recovery")}
+          </summary>
+          <div className="mt-3">
             <Button
               type="button"
               variant="outline"
@@ -82,13 +94,8 @@ export function TimePickerDemo({ config }: { config: TenonFormConfig }) {
             >
               {t("formDemo.timeFields.loadFiner")}
             </Button>
-            {successful && (
-              <span role="status" className="text-sm text-tn-success-fg">
-                {t("formDemo.submitted")}
-              </span>
-            )}
           </div>
-        </TenonForm>
+        </details>
       </section>
       <form.Subscribe selector={(state) => state.values}>
         {(values) => (

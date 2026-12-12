@@ -62,7 +62,7 @@
     "footerNotification": "Notifications appear above a sticky footer toolbar.",
     "shortContent": "Short content: a sticky footer toolbar follows it instead of resting at the bottom of the screen.",
     "longContent": "Extra content",
-    "longContentDescription": "Added so the page scrolls: the title row and section tabs stay at the top, and a sticky footer toolbar stays at the bottom.",
+    "longContentDescription": "Scroll to see the title and sticky footer stay in view.",
     "longContentRow": "Example row {{index}}",
     "basicInputs": {
       "form": "Notification settings",
@@ -378,7 +378,6 @@
       "nativeDescription": "The initial Date includes time and milliseconds. Displaying it does not change that timestamp; editing writes the selected day start.",
       "rangeDescription": "The first calendar click publishes a half range. The second completes and sorts it. Typed reversed endpoints remain invalid.",
       "stringDescription": "Canonical yyyy-MM-dd strings keep their day across time zones. This field sets only its own display format.",
-      "recovery": "Failure and recovery",
       "recoveryDescription": "Try incomplete text, an impossible date or a reversed range. Submit is blocked until repaired. Reset also retires an equal-value draft.",
       "malformed": "Load malformed model",
       "historical": "Try historical Date rejection",
@@ -687,7 +686,11 @@
         "binder": "Binder clips",
         "marker": "Whiteboard marker"
       }
-    }
+    },
+    "jump": "Jump to example",
+    "recovery": "Failure and recovery",
+    "inspect": "View data",
+    "options": "Example settings"
   },
   "displayDemo": {
     "introduction": "Descriptions, value text, and empty and result states on synthetic records. Nothing here reads or writes business data.",
@@ -1040,7 +1043,7 @@
         "title": "Check shared departure protection",
         "purpose": "Two tables and an ordinary Form save independently and join the same departure check.",
         "step1": "Edit a row in Operations rules, a row in Notification rules and the Profile display name. Each saves independently; Profile is synthetic and does not change your account.",
-        "step2": "Switch a Demo tab, choose Leave page or Refresh page. One shared prompt protects all unsaved forms; Keep editing retains every draft.",
+        "step2": "Switch pages or choose Refresh page. One prompt protects the unsaved rows. Keep editing preserves the drafts.",
         "step3": "Choose Delayed save · complete manually in Row save result, then save one row. While pending, departure is blocked. Use Complete pending saves before retrying.",
         "step4": "Set Cooperative departure check to Wait for a manual decision. Request departure and choose Discard: approval remains provisional. Reject waiting check keeps drafts; repeat with Allow waiting check to complete departure."
       },

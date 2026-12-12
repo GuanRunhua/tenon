@@ -143,7 +143,7 @@ export function EmptyResultDemo() {
       <DemoBlock
         title={t("displayDemo.emptyResult.popupTitle")}
         description={t("displayDemo.emptyResult.popupDescription")}
-        tools={
+        settings={
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={isCompact} onCheckedChange={setIsCompact} />
             {t("displayDemo.emptyResult.compact")}

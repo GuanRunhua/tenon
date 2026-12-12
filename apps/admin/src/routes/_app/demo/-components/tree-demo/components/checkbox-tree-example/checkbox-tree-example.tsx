@@ -29,7 +29,7 @@ export function CheckboxTreeExample({ options }: { options: TreeDemoOptions }) {
     <DemoBlock
       title={title}
       description={t("treeDemo.checkbox.description")}
-      tools={
+      settings={
         <>
           <DemoSelect
             label={t("treeDemo.props.checkedStrategy")}

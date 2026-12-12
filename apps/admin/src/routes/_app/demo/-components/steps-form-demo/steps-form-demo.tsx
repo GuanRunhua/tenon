@@ -12,6 +12,7 @@ import type {
 } from "#/components/tenon/tenon-steps-form/tenon-steps-form.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
 type Draft = {
@@ -116,52 +117,54 @@ export function StepsFormDemo({ config }: { config: TenonFormConfig }) {
   return (
     <section className="rounded-xl border bg-card p-5 sm:p-6">
       <p className="mb-5 text-sm text-muted-foreground">{t("formDemo.stepsFields.description")}</p>
-      <div className="mb-6 flex flex-wrap items-center gap-4 text-sm">
-        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
-          {t("formDemo.stepsFields.orientation")}
-          <select
-            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-tn-touch"
-            value={orientation}
-            onChange={(event) =>
-              setOrientation(event.target.value === "vertical" ? "vertical" : "horizontal")
-            }
-          >
-            <option value="horizontal">{t("formDemo.stepsFields.horizontal")}</option>
-            <option value="vertical">{t("formDemo.stepsFields.vertical")}</option>
-          </select>
-        </label>
-        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
-          {t("formDemo.stepsFields.saveResult")}
-          <select
-            className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-tn-touch"
-            value={saveResult}
-            onChange={(event) =>
-              setSaveResult(
-                SAVE_RESULTS.find((result) => result === event.target.value) ?? "success",
-              )
-            }
-          >
-            <option value="success">{t("formDemo.stepsFields.saveSuccess")}</option>
-            <option value="fieldError">{t("formDemo.stepsFields.saveFieldError")}</option>
-            <option value="formError">{t("formDemo.stepsFields.saveFormError")}</option>
-          </select>
-        </label>
-        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
-          <input
-            type="checkbox"
-            checked={hasCustomActions}
-            onChange={(event) => setHasCustomActions(event.target.checked)}
-          />
-          {t("formDemo.stepsFields.customActions")}
-        </label>
-        <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
-          <input
-            type="checkbox"
-            checked={hasCustomSuccess}
-            onChange={(event) => setHasCustomSuccess(event.target.checked)}
-          />
-          {t("formDemo.stepsFields.customSuccess")}
-        </label>
+      <div className="mb-5">
+        <DemoSheet title={t("formDemo.options")}>
+          <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
+            {t("formDemo.stepsFields.orientation")}
+            <select
+              className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-tn-touch"
+              value={orientation}
+              onChange={(event) =>
+                setOrientation(event.target.value === "vertical" ? "vertical" : "horizontal")
+              }
+            >
+              <option value="horizontal">{t("formDemo.stepsFields.horizontal")}</option>
+              <option value="vertical">{t("formDemo.stepsFields.vertical")}</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
+            {t("formDemo.stepsFields.saveResult")}
+            <select
+              className="rounded-md border bg-background px-2 py-1 pointer-coarse:min-h-tn-touch"
+              value={saveResult}
+              onChange={(event) =>
+                setSaveResult(
+                  SAVE_RESULTS.find((result) => result === event.target.value) ?? "success",
+                )
+              }
+            >
+              <option value="success">{t("formDemo.stepsFields.saveSuccess")}</option>
+              <option value="fieldError">{t("formDemo.stepsFields.saveFieldError")}</option>
+              <option value="formError">{t("formDemo.stepsFields.saveFormError")}</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
+            <input
+              type="checkbox"
+              checked={hasCustomActions}
+              onChange={(event) => setHasCustomActions(event.target.checked)}
+            />
+            {t("formDemo.stepsFields.customActions")}
+          </label>
+          <label className="flex items-center gap-2 pointer-coarse:min-h-tn-touch">
+            <input
+              type="checkbox"
+              checked={hasCustomSuccess}
+              onChange={(event) => setHasCustomSuccess(event.target.checked)}
+            />
+            {t("formDemo.stepsFields.customSuccess")}
+          </label>
+        </DemoSheet>
       </div>
       <TenonStepsForm
         form={form}

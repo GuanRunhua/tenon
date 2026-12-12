@@ -63,7 +63,7 @@ export function CopyExample() {
     <DemoBlock
       title={t("displayDemo.valueText.copyTitle")}
       description={t("displayDemo.valueText.copyDescription")}
-      tools={
+      settings={
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={isClipboardFailing} onCheckedChange={setIsClipboardFailing} />
           {t("displayDemo.valueText.simulateCopyFailure")}

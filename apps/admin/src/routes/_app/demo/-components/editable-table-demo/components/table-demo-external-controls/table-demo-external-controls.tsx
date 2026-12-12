@@ -23,8 +23,8 @@ export function TableDemoExternalControls({ fixture }: { fixture: TableDemoFixtu
     void queryClient.invalidateQueries({ queryKey: fixture.queryPrefix("operations") });
   }
   return (
-    <details open className="rounded-lg border bg-card px-4 py-3">
-      <summary className="cursor-pointer text-sm font-medium">
+    <details className="rounded-lg border bg-card px-4 py-3">
+      <summary className="cursor-pointer text-sm font-medium pointer-coarse:py-3">
         {t("tableDemo.external.title")}
       </summary>
       <p className="mt-2 max-w-prose text-sm text-muted-foreground">

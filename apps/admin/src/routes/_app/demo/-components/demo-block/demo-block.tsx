@@ -1,18 +1,29 @@
 import { cn } from "cn";
 import { useId } from "react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
+import { DemoSheet } from "#/routes/_app/demo/-components/demo-sheet/demo-sheet.tsx";
 
 type DemoBlockProps = {
   title: string;
   description?: ReactNode;
-  // Controls that change the examples, shown above them.
   tools?: ReactNode;
+  settings?: ReactNode;
   className?: string;
   children: ReactNode;
 };
 
-// One titled Demo card: what its examples show, their controls and the examples.
-export function DemoBlock({ title, description, tools, className, children }: DemoBlockProps) {
+// Keep immediate actions beside the example and defer configuration to the shared sheet.
+export function DemoBlock({
+  title,
+  description,
+  tools,
+  settings,
+  className,
+  children,
+}: DemoBlockProps) {
+  const { t } = useTranslation(["demo"]);
   const id = useId();
   return (
     <section
@@ -26,8 +37,13 @@ export function DemoBlock({ title, description, tools, className, children }: De
         // 65ch of 14px Geist runs past 90 characters; 32rem keeps about 70.
         <p className="mt-1 max-w-lg text-sm text-muted-foreground">{description}</p>
       )}
-      {tools !== undefined && (
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">{tools}</div>
+      {(tools !== undefined || settings !== undefined) && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+          {tools}
+          {settings !== undefined && (
+            <DemoSheet title={t("formDemo.options")}>{settings}</DemoSheet>
+          )}
+        </div>
       )}
       <div className="mt-5">{children}</div>
     </section>
