@@ -124,9 +124,12 @@ function SignInPage() {
   const hasCompleted = completion !== undefined;
   // The latest attempt's failure shows; starting another method clears the settled ones.
   const error = signIn.error ?? passkeySignIn.error ?? passkeyAutofill.error;
-  const hasInvalidCredentials =
+  // Wrong credentials need a correction, not a support reference.
+  const failureProps =
     signIn.error instanceof TenonRemoteException &&
-    signIn.error.code === TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code;
+    signIn.error.code === TENON_ERRORS.INVALID_EMAIL_OR_PASSWORD.code
+      ? { message: getErrorMessage(signIn.error, t, "write") }
+      : { error };
   const isLocked = isUnconfirmedWrite(error);
   const isPending = signIn.isPending || passkeySignIn.isPending;
   function clearSettledFailures() {
@@ -238,8 +241,7 @@ function SignInPage() {
           <>
             <FormMessage
               tone={error !== null || reason === "disabled" ? "error" : "info"}
-              error={hasInvalidCredentials ? undefined : error}
-              message={hasInvalidCredentials ? getErrorMessage(error, t, "write") : undefined}
+              {...failureProps}
             >
               {reason && t(REASON_KEYS[reason])}
             </FormMessage>
