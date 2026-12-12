@@ -2,6 +2,7 @@ import { revalidateLogic, useForm } from "@tanstack/react-form";
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
+import { expect } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
@@ -149,6 +150,7 @@ export async function mount(element: ReactNode) {
   } else {
     harness.screen = await render(wrapped);
   }
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
 }
 // Unmount before a test mounts a different page.
 export async function unmount() {

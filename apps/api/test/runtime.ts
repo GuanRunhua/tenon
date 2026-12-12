@@ -1,3 +1,5 @@
+import { createHash, timingSafeEqual } from "node:crypto";
+
 import { createORPCClient } from "@orpc/client";
 import { RPCLink } from "@orpc/client/fetch";
 import type { RouterClient } from "@orpc/server";
@@ -16,19 +18,53 @@ import type { orpcRouter } from "#/modules/orpc.router.ts";
 
 export const TEST_ORIGIN = "http://localhost:3000";
 
+const FAST_HASH_PREFIX = "fast-test:";
+
+function installFastPasswordHasher(auth: ReturnType<typeof createAuth>) {
+  void auth.$context.then((context) => {
+    const original = context.password;
+    context.password = {
+      ...original,
+      async hash(password: string) {
+        const salt = crypto.randomUUID();
+        const digest = createHash("sha256").update(`${salt}:${password}`).digest("hex");
+        return `${FAST_HASH_PREFIX}${salt}:${digest}`;
+      },
+      async verify({ hash, password }: { hash: string; password: string }) {
+        if (!hash.startsWith(FAST_HASH_PREFIX)) {
+          return await original.verify({ hash, password });
+        }
+        const [salt, expected] = hash.slice(FAST_HASH_PREFIX.length).split(":");
+        if (!salt || !expected) {
+          return false;
+        }
+        const actual = createHash("sha256").update(`${salt}:${password}`).digest("hex");
+        return (
+          actual.length === expected.length &&
+          timingSafeEqual(Buffer.from(actual), Buffer.from(expected))
+        );
+      },
+    };
+  });
+}
+
 // emailLog selects the log email provider and receives its messages; without it no provider is
 // configured. databaseUrl replaces the shared test database for tests that need their own;
 // origin and appEnv model a development checkout, such as one of several on localhost.
+// passwordHasher defaults to a salted SHA-256 test hasher for in-process integration tests;
+// pass "scrypt" in runtime-entry, cross-process and password-hashing tests.
 export function createTestRuntime({
   databaseUrl = inject("databaseUrl"),
   emailLog,
   origin = TEST_ORIGIN,
   appEnv = "test",
+  passwordHasher = "fast",
 }: {
   databaseUrl?: string;
   emailLog?: Logger;
   origin?: string;
   appEnv?: "test" | "development";
+  passwordHasher?: "fast" | "scrypt";
 } = {}) {
   const config = loadConfig({
     DATABASE_URL: databaseUrl,
@@ -48,6 +84,9 @@ export function createTestRuntime({
   const auth = createAuth(db, config, sendEmail, (request, event) =>
     recordSecurityAudit(db, request, event),
   );
+  if (passwordHasher === "fast") {
+    installFastPasswordHasher(auth);
+  }
   const bindings = { config, db, auth, sendEmail, runtime: "node" as const };
   return {
     ...bindings,

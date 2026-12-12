@@ -368,9 +368,43 @@ function FormScope<Model>({
     draftNames: ReadonlySet<string>;
   } | null>(null);
   useEffect(() => {
-    if (focusRequest) {
-      focusFirstError(focusRequest.form, focusRequest.draftNames);
+    if (!focusRequest) {
+      return;
     }
+    const { form: formElement, draftNames } = focusRequest;
+    focusFirstError(formElement, draftNames);
+    const pendingTarget = findPendingInvalidField(formElement, draftNames);
+    if (!pendingTarget || typeof MutationObserver === "undefined") {
+      return;
+    }
+    // Only wait for the first invalid field whose lazy control is still suspending, rather than
+    // waiting on unrelated lazy fields elsewhere in the form.
+    const initialActive = document.activeElement;
+    let userMovedFocus = false;
+    function markUserMoved() {
+      userMovedFocus = true;
+    }
+    const observer = new MutationObserver(() => {
+      if (hasOwnLazyPlaceholder(pendingTarget)) {
+        return;
+      }
+      observer.disconnect();
+      cleanupListeners();
+      if (!userMovedFocus && document.activeElement === initialActive) {
+        focusFirstError(formElement, draftNames);
+      }
+    });
+    function cleanupListeners() {
+      document.removeEventListener("pointerdown", markUserMoved, true);
+      document.removeEventListener("keydown", markUserMoved, true);
+    }
+    document.addEventListener("pointerdown", markUserMoved, true);
+    document.addEventListener("keydown", markUserMoved, true);
+    observer.observe(pendingTarget, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      cleanupListeners();
+    };
   }, [focusRequest]);
   // Check mounted control drafts before native validation can submit their stale model values.
   const checkDrafts = useCallback(
@@ -832,6 +866,52 @@ function focusFirstError(element: HTMLFormElement, draftNames: ReadonlySet<strin
     summary.focus(FOCUS_AFTER_SUBMIT);
     summary.scrollIntoView?.({ block: "nearest" });
   }
+}
+
+function hasOwnLazyPlaceholder(field: HTMLElement) {
+  for (const placeholder of field.querySelectorAll("[data-tenon-form-loading]")) {
+    if (placeholder.closest("[data-form-field]") === field) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Finds the first invalid field whose lazy control is still suspending and precedes whatever
+// control currently holds focus (if any).
+function findPendingInvalidField(element: HTMLFormElement, draftNames: ReadonlySet<string>) {
+  const invalidFields = [
+    ...element.querySelectorAll<HTMLElement>('[data-form-field][data-invalid="true"]'),
+  ];
+  if (invalidFields.length === 0) {
+    return null;
+  }
+  const draftedFields = draftNames.size
+    ? invalidFields.filter((field) =>
+        draftNames.has(field.closest("[data-form-name]")?.getAttribute("data-form-name") ?? ""),
+      )
+    : [];
+  const ordered = draftedFields.length ? draftedFields : invalidFields;
+  const active = document.activeElement;
+  const focusedInvalid =
+    active instanceof HTMLElement &&
+    element.contains(active) &&
+    active.matches(':is([aria-invalid="true"], [data-form-invalid="true"])')
+      ? active
+      : null;
+  for (const field of ordered) {
+    if (!hasOwnLazyPlaceholder(field)) {
+      continue;
+    }
+    if (
+      !focusedInvalid ||
+      (field.compareDocumentPosition(focusedInvalid) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+    ) {
+      return field;
+    }
+    return null;
+  }
+  return null;
 }
 
 // Focuses the first control that accepts focus and reports whether one did. Its whole field row,

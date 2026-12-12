@@ -27,6 +27,55 @@ export type FilterField =
     };
 export type FilterFields = Record<string, FilterField>;
 
+export type FilterTreeRule<Field extends string = string> =
+  | {
+      field: Field;
+      operator: (typeof FILTER_OPERATORS)[typeof VALUE_TYPES.TEXT][number];
+      value: string;
+    }
+  | {
+      field: Field;
+      operator: Exclude<(typeof FILTER_OPERATORS)[typeof VALUE_TYPES.NUMBER][number], "between">;
+      value: number;
+    }
+  | { field: Field; operator: "between"; value: [number, number] }
+  | {
+      field: Field;
+      operator: Exclude<(typeof FILTER_OPERATORS)[typeof VALUE_TYPES.DATE_TIME][number], "between">;
+      value: string;
+    }
+  | { field: Field; operator: "between"; value: [string, string] }
+  | { field: Field; operator: "in" | "notIn"; value: string[] }
+  | { field: Field; operator: "="; value: boolean }
+  | { field: Field; operator: (typeof NULL_OPERATORS)[number] };
+
+export type FilterTreeSubgroup<Field extends string = string> = {
+  combinator: "and" | "or";
+  rules: FilterTreeRule<Field>[];
+};
+
+export type FilterTreeNode<Field extends string = string> =
+  | FilterTreeRule<Field>
+  | FilterTreeSubgroup<Field>;
+
+export type FilterTreeForKey<Field extends string = string> = {
+  combinator: "and" | "or";
+  rules: FilterTreeNode<Field>[];
+};
+
+export type FilterTreeNodeSchema<Field extends string = string> = z.ZodTransform<
+  FilterTreeNode<Field>,
+  FilterTreeNode<Field>
+>;
+
+export type FilterTreeSchema<Fields extends FilterFields = FilterFields> = z.ZodObject<
+  {
+    combinator: z.ZodEnum<{ and: "and"; or: "or" }>;
+    rules: z.ZodArray<FilterTreeNodeSchema<Extract<keyof Fields, string>>>;
+  },
+  z.core.$strict
+>;
+
 // Validated calendar bounds are inclusive; instant bounds are half-open and must strictly increase.
 // Date.parse handles offsets but drops sub-millisecond digits; break ties at the original precision.
 function isDateRangeOrdered(from: string, to: string) {
@@ -161,7 +210,7 @@ function createFieldRuleSchema<Field extends string>(
 export function createFilterTreeSchema<const Fields extends FilterFields>(
   filters: Fields,
   { dateValue }: { dateValue?: z.ZodType<string, string> } = {},
-) {
+): FilterTreeSchema<Fields> {
   const dateSchema = dateValue ? createListDateSchema(dateValue) : dateTimeSchema;
   const entries = Object.entries(filters).filter(
     (entry): entry is [Extract<keyof Fields, string>, Fields[Extract<keyof Fields, string>]] =>
@@ -176,8 +225,8 @@ export function createFilterTreeSchema<const Fields extends FilterFields>(
     rules: z.array(ruleSchema).min(1),
   });
   // Select the node shape before parsing so nested failures retain their exact public paths.
-  const nodeSchema = z.transform(
-    (input: z.input<typeof ruleSchema> | z.input<typeof subgroupSchema>, ctx) => {
+  const nodeSchema: FilterTreeNodeSchema<Extract<keyof Fields, string>> = z.transform(
+    (input: FilterTreeNode<Extract<keyof Fields, string>>, ctx) => {
       const result =
         typeof input === "object" && input !== null && ("rules" in input || "combinator" in input)
           ? subgroupSchema.safeParse(input)

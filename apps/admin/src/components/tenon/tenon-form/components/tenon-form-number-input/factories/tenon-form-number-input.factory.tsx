@@ -1,12 +1,10 @@
-import type {
-  DeepValue,
-  FieldAsyncValidateOrFn,
-  FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
-} from "@tanstack/react-form";
+import type { DeepValue, FieldAsyncValidateOrFn, FieldValidateOrFn } from "@tanstack/react-form";
+import { use } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useFieldValidity } from "../../../hooks/use-field-validity.ts";
 import type {
@@ -15,56 +13,37 @@ import type {
   TenonFormFieldOptions,
   TenonFormNumberInputProps,
 } from "../../../types/tenon-form-fields.types.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
-import {
-  TenonFormNumberInput as NumberInputControl,
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
+import type {
+  TenonFormNumberInput,
   formatNumberInputReadOnly,
 } from "../tenon-form-number-input.tsx";
 
+const numberInputModuleLoader = createLazyModuleLoader(
+  () => import("../tenon-form-number-input.tsx"),
+);
+
+function LazyNumberInputControl<Model, Name extends ReadOnlyNumberFieldName<Model>>(
+  props: ComponentProps<typeof TenonFormNumberInput<Model, Name>>,
+) {
+  const { TenonFormNumberInput: Control } = use(numberInputModuleLoader.load());
+  return <Control {...props} />;
+}
+
+function LazyNumberInputReadOnly({ args }: { args: Parameters<typeof formatNumberInputReadOnly> }) {
+  const { formatNumberInputReadOnly: format } = use(numberInputModuleLoader.load());
+  return format(...args);
+}
+
 // Binds NumberInput to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormNumberInput<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormNumberInput<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   // NumberInput takes a number leaf; one it cannot write, such as a non-nullable or literal
   // number, only with a literal readOnly. The field's submit check fails while the visible text
@@ -134,20 +113,37 @@ export function createTenonFormNumberInput<
         {...options}
         validators={{ ...validators, ...validity.validators<Model, Name>(validators) }}
         validity={validity}
-        renderReadOnly={renderReadOnly ?? (({ value }) => formatNumberInputReadOnly(value, format))}
+        renderReadOnly={
+          renderReadOnly ??
+          (({ value }) => (
+            <LazyBoundary
+              fallback={<TenonFormControlFallback />}
+              variant="inline"
+              onRetry={numberInputModuleLoader.reset}
+            >
+              <LazyNumberInputReadOnly args={[value, format]} />
+            </LazyBoundary>
+          ))
+        }
       >
         {({ field, controlProps }) => (
-          <NumberInputControl
-            field={field}
-            controlProps={controlProps}
-            {...format}
-            placeholder={placeholder}
-            autoFocus={autoFocus}
-            preserveDraftOnBlur={preserveDraftOnBlur}
-            slotProps={slotProps}
-            incompleteMessage={incompleteMessage}
-            validity={validity}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={numberInputModuleLoader.reset}
+          >
+            <LazyNumberInputControl
+              field={field}
+              controlProps={controlProps}
+              {...format}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              preserveDraftOnBlur={preserveDraftOnBlur}
+              slotProps={slotProps}
+              incompleteMessage={incompleteMessage}
+              validity={validity}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

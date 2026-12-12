@@ -3,17 +3,18 @@ import type {
   DeepValue,
   FieldAsyncValidateOrFn,
   FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
 } from "@tanstack/react-form";
+import { use } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
 import {
   formatSliderValue,
   isSliderValueInDomain,
   validateSliderDomain,
 } from "#/components/tenon/tenon-slider/utils/slider-value.util.ts";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useFieldValidity } from "../../../hooks/use-field-validity.ts";
 import { useTenonFormConfig } from "../../../hooks/use-tenon-form-config.ts";
@@ -22,54 +23,28 @@ import type {
   SliderFieldName,
   TenonFormSliderProps,
 } from "../../../types/tenon-form-slider.types.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
-import { TenonFormSlider as SliderControl } from "../tenon-form-slider.tsx";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
+import type { TenonFormSlider } from "../tenon-form-slider.tsx";
 import { isSliderFieldValue } from "../utils/slider-field-value.util.ts";
+
+const sliderModuleLoader = createLazyModuleLoader(() => import("../tenon-form-slider.tsx"));
+
+function LazySliderControl<Model, Name extends SliderFieldName<Model> & DeepKeys<Model>>(
+  props: ComponentProps<typeof TenonFormSlider<Model, Name>>,
+) {
+  const { TenonFormSlider: Control } = use(sliderModuleLoader.load());
+  return <Control {...props} />;
+}
 
 // Binds Slider to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormSlider<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormSlider<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   // Intrinsic numeric validation stays registered even when presentation hides the control.
   function TenonFormSlider<
@@ -143,19 +118,25 @@ export function createTenonFormSlider<
         }
       >
         {({ field, controlProps }) => (
-          <SliderControl
-            key={`${options.name}/${range}/${validity.retirement}`}
-            field={field}
-            controlProps={controlProps}
-            range={range}
-            min={min}
-            max={max}
-            step={step}
-            marks={marks}
-            formatValue={formatValue}
-            thumbLabels={thumbLabels}
-            onValueCommitted={onValueCommitted}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={sliderModuleLoader.reset}
+          >
+            <LazySliderControl
+              key={`${options.name}/${range}/${validity.retirement}`}
+              field={field}
+              controlProps={controlProps}
+              range={range}
+              min={min}
+              max={max}
+              step={step}
+              marks={marks}
+              formatValue={formatValue}
+              thumbLabels={thumbLabels}
+              onValueCommitted={onValueCommitted}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

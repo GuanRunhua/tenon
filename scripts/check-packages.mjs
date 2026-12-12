@@ -101,11 +101,34 @@ try {
     }),
   );
   const compiler = join(exceptions, "typescript");
-  run(process.execPath, [
-    join(compiler, readManifest(join(compiler, "package.json")).bin.tsc),
-    "--noEmit",
-  ]);
+  const tsc = join(compiler, readManifest(join(compiler, "package.json")).bin.tsc);
+  run(process.execPath, [tsc, "--noEmit"]);
   run(process.execPath, ["package-consumer.test.ts"]);
+  // Also verify explicit undefined on optional search query keys under exactOptionalPropertyTypes.
+  writeFileSync(
+    join(TEMPORARY_DIRECTORY, "package-consumer-exact.test.ts"),
+    [
+      'import type { InferRouterContractInputs } from "@orpc/contract";',
+      'import type { orpcContract } from "@tenon/contracts";',
+      "type Inputs = InferRouterContractInputs<typeof orpcContract>;",
+      'const offsetOk: Inputs["user"]["list"] = { after: undefined, page: 1 };',
+      'const cursorOk: Inputs["email"]["listMessages"] = { pagination: "cursor", page: undefined, after: "opaque" };',
+      "// @ts-expect-error offset list must reject a non-undefined cursor under exactOptionalPropertyTypes",
+      'const offsetBad: Inputs["user"]["list"] = { after: "opaque" };',
+      "// @ts-expect-error cursor list must reject a non-undefined page under exactOptionalPropertyTypes",
+      'const cursorBad: Inputs["email"]["listMessages"] = { pagination: "cursor", page: 1 };',
+      "void [offsetOk, cursorOk, offsetBad, cursorBad];",
+      "",
+    ].join("\n"),
+  );
+  writeFileSync(
+    join(TEMPORARY_DIRECTORY, "tsconfig-exact.json"),
+    JSON.stringify({
+      compilerOptions: { ...compilerOptions, exactOptionalPropertyTypes: true, types: ["node"] },
+      include: ["package-consumer-exact.test.ts"],
+    }),
+  );
+  run(process.execPath, [tsc, "--noEmit", "--project", "tsconfig-exact.json"]);
   const invalidFixture = readFileSync(
     new URL("./fixtures/package-consumer-invalid.test.ts", import.meta.url),
     "utf8",

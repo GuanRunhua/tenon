@@ -236,6 +236,7 @@ export async function mount(props: HarnessProps = {}) {
       <Harness {...props} />
     </I18nextProvider>,
   );
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
 }
 // Renders the same form again with new props, as a page does.
 export async function update(props: HarnessProps = {}) {

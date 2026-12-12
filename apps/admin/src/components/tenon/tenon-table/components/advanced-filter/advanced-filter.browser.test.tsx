@@ -92,6 +92,7 @@ async function mountFilter(
       </TenonFormConfigProvider>
     </I18nextProvider>,
   );
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
   return { screen, i18n, onApply, onApplyBuilder, onClear, onDirty };
 }
 type Fixture = Awaited<ReturnType<typeof mountFilter>>;

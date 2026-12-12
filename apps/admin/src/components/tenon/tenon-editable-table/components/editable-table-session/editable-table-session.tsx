@@ -41,7 +41,11 @@ import type {
   TenonEditableTableConfiguration,
   TenonEditableTableEditState,
 } from "../../types/tenon-editable-table.types.ts";
-import { focusEditableEntry } from "../../utils/editable-focus.util.ts";
+import {
+  findPendingEditableEntryField,
+  focusEditableEntry,
+  hasOwnLazyControlPlaceholder,
+} from "../../utils/editable-focus.util.ts";
 import { createEditableRowOwner } from "../../utils/editable-row-owner.util.ts";
 import type { EditableRowOwner } from "../../utils/editable-row-owner.util.ts";
 
@@ -237,24 +241,63 @@ function SessionBody({
     [owner],
   );
   useEffect(() => {
+    let observer: MutationObserver | undefined;
+    let cleanupListeners: (() => void) | undefined;
+    const canClaimEntryFocus = () =>
+      owner.isActive() &&
+      !owner.isPending() &&
+      !document.querySelector(
+        '[role="dialog"][data-open], [role="alertdialog"][data-open], [role="menu"][data-open]',
+      );
     const frame = requestAnimationFrame(() => {
       const element = formElement.current;
       const active = document.activeElement;
       if (
-        owner.isActive() &&
-        !owner.isPending() &&
-        element &&
-        !document.querySelector(
-          '[role="dialog"][data-open], [role="alertdialog"][data-open], [role="menu"][data-open]',
-        ) &&
-        (active === document.body ||
+        !element ||
+        !canClaimEntryFocus() ||
+        !(
+          active === document.body ||
           active === focusFrom ||
-          (active instanceof Node && element.contains(active)))
+          (active instanceof Node && element.contains(active))
+        )
       ) {
-        focusEditableEntry(element);
+        return;
       }
+      const pendingField = findPendingEditableEntryField(element);
+      focusEditableEntry(element);
+      if (!pendingField || typeof MutationObserver === "undefined") {
+        return;
+      }
+      // If the first editable field is still suspending on a lazy control, focus it once it mounts
+      // as long as focus still belongs to this entry and the user has not moved away.
+      const entryActive = document.activeElement;
+      let userMovedFocus = false;
+      const markUserMoved = () => {
+        userMovedFocus = true;
+      };
+      cleanupListeners = () => {
+        document.removeEventListener("pointerdown", markUserMoved, true);
+        document.removeEventListener("keydown", markUserMoved, true);
+      };
+      document.addEventListener("pointerdown", markUserMoved, true);
+      document.addEventListener("keydown", markUserMoved, true);
+      observer = new MutationObserver(() => {
+        if (hasOwnLazyControlPlaceholder(pendingField)) {
+          return;
+        }
+        observer?.disconnect();
+        cleanupListeners?.();
+        if (!userMovedFocus && document.activeElement === entryActive && canClaimEntryFocus()) {
+          focusEditableEntry(element);
+        }
+      });
+      observer.observe(pendingField, { childList: true, subtree: true });
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      cleanupListeners?.();
+    };
   }, [owner, formElement, focusFrom]);
   useEffect(() => {
     if ((feedback || state.failure) && owner.isActive()) {

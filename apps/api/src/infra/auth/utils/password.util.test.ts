@@ -12,7 +12,7 @@ import * as passwordUtils from "./password.util.ts";
 let runtime: ReturnType<typeof createTestRuntime>;
 
 beforeAll(() => {
-  runtime = createTestRuntime();
+  runtime = createTestRuntime({ passwordHasher: "scrypt" });
   return async () => {
     await runtime.pool.end();
   };

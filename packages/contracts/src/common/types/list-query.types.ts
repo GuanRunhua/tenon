@@ -8,15 +8,23 @@ import type {
 import type {
   FilterField,
   FilterFields,
-  createFilterTreeSchema,
+  FilterTreeForKey,
+  FilterTreeSchema,
 } from "#/common/schemas/filter-tree.schema.ts";
+import type { CursorPageSchema, OffsetPageSchema } from "#/common/schemas/page.schema.ts";
 
-export type { FilterField, FilterFields } from "#/common/schemas/filter-tree.schema.ts";
+export type {
+  FilterField,
+  FilterFields,
+  FilterTreeForKey,
+  FilterTreeSchema,
+} from "#/common/schemas/filter-tree.schema.ts";
 export type ValueType = (typeof VALUE_TYPES)[keyof typeof VALUE_TYPES];
 export type ListPagination = (typeof LIST_PAGINATION)[keyof typeof LIST_PAGINATION];
-export type FilterTree<Fields extends FilterFields = FilterFields> = z.output<
-  ReturnType<typeof createFilterTreeSchema<Fields>>
->;
+// Keep structural comparison across narrow FilterFields subtypes instead of keyof contravariance.
+export type FilterTree<Fields extends FilterFields = FilterFields> =
+  | FilterTreeForKey<Extract<keyof Fields, string>>
+  | (Fields extends never ? never : never);
 export type ListItemSchema = z.ZodObject<z.ZodRawShape & { id: z.ZodType }>;
 export type ListFieldKey<Item extends ListItemSchema> = Extract<keyof z.output<Item>, string>;
 export type ListPageSize = (typeof PAGE_SIZE_OPTIONS)[number];
@@ -93,6 +101,62 @@ export type SearchFilterFields<Fields> = {
   };
 };
 // Metadata is derived from fields; callers never supply independent whitelists or a pagination mode.
+export type SearchSortParam<Fields> = SearchSortKey<Fields> | `-${SearchSortKey<Fields>}`;
+
+export type SearchOffsetInputSchema<Fields> = z.ZodObject<{
+  pageSize: z.ZodDefault<z.ZodPipe<z.ZodInt, z.ZodTransform<number, number>>>;
+  sort: z.ZodPipe<
+    z.ZodOptional<z.ZodType<SearchSortParam<Fields>, SearchSortParam<Fields>>>,
+    z.ZodTransform<SearchSortParam<Fields>, SearchSortParam<Fields> | undefined>
+  >;
+  q: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string | undefined, string>>>;
+  filter: z.ZodOptional<FilterTreeSchema<SearchFilterFields<Fields>>>;
+  pagination: z.ZodDefault<z.ZodLiteral<"offset">>;
+  page: z.ZodDefault<z.ZodPipe<z.ZodInt, z.ZodTransform<number, number>>>;
+  after: z.ZodOptional<z.ZodNever>;
+  before: z.ZodOptional<z.ZodNever>;
+}>;
+
+export type SearchCursorShapeSchema<Fields> = z.ZodObject<{
+  pageSize: z.ZodDefault<z.ZodPipe<z.ZodInt, z.ZodTransform<number, number>>>;
+  sort: z.ZodPipe<
+    z.ZodOptional<z.ZodType<SearchSortParam<Fields>, SearchSortParam<Fields>>>,
+    z.ZodTransform<SearchSortParam<Fields>, SearchSortParam<Fields> | undefined>
+  >;
+  q: z.ZodOptional<z.ZodPipe<z.ZodString, z.ZodTransform<string | undefined, string>>>;
+  filter: z.ZodOptional<FilterTreeSchema<SearchFilterFields<Fields>>>;
+  pagination: z.ZodLiteral<"cursor">;
+  page: z.ZodOptional<z.ZodNever>;
+  after: z.ZodOptional<z.ZodString>;
+  before: z.ZodOptional<z.ZodString>;
+}>;
+
+export type SearchCursorInputSchema<Fields> = z.ZodPipe<
+  z.core.$ZodTransform<unknown, z.input<SearchCursorShapeSchema<Fields>>>,
+  SearchCursorShapeSchema<Fields>
+>;
+
+export type SearchInputSchema<Fields> = z.ZodTransform<
+  z.output<SearchOffsetInputSchema<Fields>> | z.output<SearchCursorInputSchema<Fields>>,
+  z.input<SearchOffsetInputSchema<Fields>> | z.input<SearchCursorInputSchema<Fields>>
+>;
+
+export type TypedSearchConfig<Item extends ListItemSchema, Fields extends SearchFields<Item>> = {
+  item: Item;
+  fields: Fields;
+  defaultSort: SearchSortParam<Fields>;
+  defaultPageSize?: ListPageSize;
+  keywordFields: SearchCapabilityKey<Fields, "keyword">[];
+  filters: SearchFilterFields<Fields>;
+  sort: SearchSortKey<Fields>[];
+  input: SearchInputSchema<Fields>;
+  output: z.ZodUnion<[OffsetPageSchema<Item>, CursorPageSchema<Item>]>;
+  offsetInput: SearchOffsetInputSchema<Fields>;
+  cursorInput: SearchCursorInputSchema<Fields>;
+  offsetOutput: OffsetPageSchema<Item>;
+  cursorOutput: CursorPageSchema<Item>;
+};
+
 export type SearchConfig = {
   item: ListItemSchema;
   fields: Readonly<Record<string, SearchField>>;

@@ -195,7 +195,7 @@ it("leaves the chevron column out of the Columns list", async () => {
   await userEvent.click(page.getByRole("button", { name: "Table settings", exact: true }));
   const popover = page.getByRole("dialog", { name: "Table settings", exact: true });
   await expect.element(popover).toBeVisible();
-  expect(popover.getByRole("checkbox").elements()).toHaveLength(2);
   await expect.element(popover.getByRole("checkbox", { name: "Record title" })).toBeVisible();
   await expect.element(popover.getByRole("checkbox", { name: "Status" })).toBeVisible();
+  expect(popover.getByRole("checkbox").elements()).toHaveLength(2);
 });

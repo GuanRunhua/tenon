@@ -39,7 +39,7 @@ let bundleDirectory: string | undefined;
 const workerLogs: WorkerdStructuredLog[] = [];
 
 beforeAll(async () => {
-  runtime = createTestRuntime();
+  runtime = createTestRuntime({ passwordHasher: "scrypt" });
   bundleDirectory = await mkdtemp(join(tmpdir(), "tenon-worker-"));
   await buildArtifact("build", "--outDir", bundleDirectory);
   const { DATABASE_URL, ...bindings } = runtime.config;

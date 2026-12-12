@@ -411,7 +411,7 @@ function ItemPresentation<Value, Name extends string>({
         )}
       >
         <div className="flex min-w-0 items-start gap-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1" data-form-control-slot="">
             {profile.readOnly && (!composesRows || renderReadOnly) ? (
               // ARIA names only roled elements, so the value region is a labelled group.
               <div

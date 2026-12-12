@@ -7,7 +7,6 @@ import {
   RiUpload2Line,
   RiTimeLine,
 } from "@remixicon/react";
-import type { DeepValue } from "@tanstack/react-form";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -34,29 +33,18 @@ import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
 
 import { useTenonFormInteraction } from "../../hooks/use-tenon-form-scope.ts";
 import type { useUploadField } from "../../hooks/use-upload-field.ts";
-import type {
-  UploadFieldName,
-  TenonFormUploadAttachment,
-} from "../../types/tenon-form-upload.types.ts";
+import type { TenonFormUploadAttachment } from "../../types/tenon-form-upload.types.ts";
 import type { TenonControlAssociations } from "../tenon-form-field/tenon-form-field.tsx";
 import { TenonFormValueSymbol } from "../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
-import { isAttachment, getUploadValueIssue, readUploadRecords } from "./utils/upload-queue.util.ts";
+import {
+  isAttachment,
+  isUploadFieldValue,
+  getUploadValueIssue,
+  readUploadRecords,
+} from "./utils/upload-queue.util.ts";
 import type { UploadRejection } from "./utils/upload-queue.util.ts";
 
-// Adapter results are checked before arrival; corrective removals keep malformed siblings untouched.
-export function isUploadFieldValue<Model, Name extends UploadFieldName<Model>>(
-  value: unknown,
-  multiple: boolean,
-  canRemove: boolean,
-): value is DeepValue<Model, Name> {
-  if (multiple) {
-    return Array.isArray(value);
-  }
-  if (value === null) {
-    return canRemove;
-  }
-  return isAttachment(value);
-}
+export { isUploadFieldValue };
 type UploadController = ReturnType<typeof useUploadField>;
 // A row keeps Attachment's look with full names in a field-local grid; phones move its actions to a
 // second line. Read-only titles take the 16px phone text of other read-only values.

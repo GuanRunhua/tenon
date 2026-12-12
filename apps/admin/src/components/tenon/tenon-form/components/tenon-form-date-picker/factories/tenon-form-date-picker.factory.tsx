@@ -3,12 +3,13 @@ import type {
   DeepValue,
   FieldAsyncValidateOrFn,
   FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
 } from "@tanstack/react-form";
-import { useCallback } from "react";
+import { use, useCallback } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useFieldValidity } from "../../../hooks/use-field-validity.ts";
 import { useTenonDateConfig } from "../../../hooks/use-tenon-date-config.ts";
@@ -30,56 +31,36 @@ import {
   resolveDateBounds,
 } from "../../../utils/date-value.util.ts";
 import type { DateBounds, DateIssue } from "../../../utils/date-value.util.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
-import {
-  TenonFormDatePicker as DateControl,
-  formatDateReadOnly,
-} from "../tenon-form-date-picker.tsx";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
+import type { TenonFormDatePicker, formatDateReadOnly } from "../tenon-form-date-picker.tsx";
+
+const datePickerModuleLoader = createLazyModuleLoader(
+  () => import("../tenon-form-date-picker.tsx"),
+);
+
+function LazyDateControl<
+  Model,
+  Name extends DeepKeys<Model> &
+    (DateFieldName<Model, boolean, "date"> | DateFieldName<Model, boolean, "string">),
+>(props: ComponentProps<typeof TenonFormDatePicker<Model, Name>>) {
+  const { TenonFormDatePicker: Control } = use(datePickerModuleLoader.load());
+  return <Control {...props} />;
+}
+
+function LazyDateReadOnly({ args }: { args: Parameters<typeof formatDateReadOnly> }) {
+  const { formatDateReadOnly: format } = use(datePickerModuleLoader.load());
+  return format(...args);
+}
 
 // Binds DatePicker and DateRangePicker to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormDateMembers<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormDateMembers<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   // The two public members share only calendar interaction and native validator composition.
   function createDateMember<IsRange extends boolean>(isRange: IsRange) {
@@ -199,41 +180,56 @@ export function createTenonFormDateMembers<
           validity={validity}
           renderReadOnly={
             renderReadOnly ??
-            (({ value }) =>
-              formatDateReadOnly(
-                value,
-                isRange,
-                valueType,
-                config,
-                getMessage("invalid"),
-                showTime,
-                precision,
-              ))
+            (({ value }) => (
+              <LazyBoundary
+                fallback={<TenonFormControlFallback />}
+                variant="inline"
+                onRetry={datePickerModuleLoader.reset}
+              >
+                <LazyDateReadOnly
+                  args={[
+                    value,
+                    isRange,
+                    valueType,
+                    config,
+                    getMessage("invalid"),
+                    showTime,
+                    precision,
+                  ]}
+                />
+              </LazyBoundary>
+            ))
           }
         >
           {({ field, controlProps }) => (
-            <DateControl
-              key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${showTime}:${precision}:${options.disabled ?? formConfig.disabled}`}
-              field={field}
-              controlProps={controlProps}
-              config={config}
-              bounds={bounds}
-              validationBounds={showTime ? dateTimeBounds : bounds}
-              showTime={showTime}
-              precision={precision}
-              openOnFocus={openOnFocus}
-              open={open}
-              defaultOpen={defaultOpen}
-              onOpenChange={onOpenChange}
-              getMessage={getMessage}
-              isRange={isRange}
-              valueType={valueType}
-              allowClear={allowClear}
-              placeholder={placeholder}
-              autoFocus={autoFocus}
-              slotProps={slotProps}
-              validity={validity}
-            />
+            <LazyBoundary
+              fallback={<TenonFormControlFallback />}
+              variant="inline"
+              onRetry={datePickerModuleLoader.reset}
+            >
+              <LazyDateControl
+                key={`${options.name}:${valueType}:${config.pattern}:${config.locale.code}:${config.timeZone}:${showTime}:${precision}:${options.disabled ?? formConfig.disabled}`}
+                field={field}
+                controlProps={controlProps}
+                config={config}
+                bounds={bounds}
+                validationBounds={showTime ? dateTimeBounds : bounds}
+                showTime={showTime}
+                precision={precision}
+                openOnFocus={openOnFocus}
+                open={open}
+                defaultOpen={defaultOpen}
+                onOpenChange={onOpenChange}
+                getMessage={getMessage}
+                isRange={isRange}
+                valueType={valueType}
+                allowClear={allowClear}
+                placeholder={placeholder}
+                autoFocus={autoFocus}
+                slotProps={slotProps}
+                validity={validity}
+              />
+            </LazyBoundary>
           )}
         </TenonFormItem>
       );

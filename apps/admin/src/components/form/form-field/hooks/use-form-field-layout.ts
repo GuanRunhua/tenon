@@ -136,11 +136,53 @@ export function useFormFieldLayout(
     if (labelText.current) {
       observer?.observe(labelText.current);
     }
+    // A lazy-loaded control replaces its Suspense fallback without resizing the row itself, so
+    // watching this row's own control slot for lazy-placeholder swaps re-measures control min-width
+    // without reacting to nested FormList child fields.
+    const controlSlot = [...element.querySelectorAll<HTMLElement>("[data-form-control-slot]")].find(
+      (slot) => slot.closest("[data-form-field]") === element,
+    );
+    const isOwnSlotTarget = (target: Node) =>
+      target instanceof Element &&
+      target.closest("[data-form-field]") === element &&
+      target.closest("[data-form-control-slot]") === controlSlot;
+    const ownsLazyMarker = (node: Node) => {
+      if (!(node instanceof Element)) {
+        return false;
+      }
+      if (node.hasAttribute("data-tenon-form-loading")) {
+        return true;
+      }
+      for (const marker of node.querySelectorAll("[data-tenon-form-loading]")) {
+        const ownerField = marker.closest("[data-form-field]");
+        if (ownerField === null || ownerField === element) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const mutations =
+      controlSlot && typeof MutationObserver !== "undefined"
+        ? new MutationObserver((records) => {
+            const didSwapLazyControl = records.some(
+              (record) =>
+                isOwnSlotTarget(record.target) &&
+                [...record.removedNodes, ...record.addedNodes].some(ownsLazyMarker),
+            );
+            if (didSwapLazyControl) {
+              measure();
+            }
+          })
+        : undefined;
+    if (controlSlot) {
+      mutations?.observe(controlSlot, { childList: true, subtree: true });
+    }
     window.addEventListener("resize", measure);
     media?.addEventListener("change", measure);
     document.fonts?.addEventListener("loadingdone", measure);
     return () => {
       observer?.disconnect();
+      mutations?.disconnect();
       window.removeEventListener("resize", measure);
       media?.removeEventListener("change", measure);
       document.fonts?.removeEventListener("loadingdone", measure);

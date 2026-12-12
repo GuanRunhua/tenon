@@ -45,6 +45,8 @@ type AdvancedFilterProps<Config extends SearchConfig> = {
   onDirtyChange: (dirty: boolean) => void;
   // Without the builder (a phone's sheet), Normal is the only mode, even over an applied query.
   builder?: boolean;
+  // When TableView hosts the focusable Filters landmark outside Suspense, omit a nested landmark.
+  embedded?: boolean;
 };
 
 // Source-specific drafts stay local; only explicit Search/Apply replaces the committed query.
@@ -64,6 +66,7 @@ export function AdvancedFilter<Config extends SearchConfig>({
   onClear,
   onDirtyChange,
   builder: hasBuilder = true,
+  embedded = false,
 }: AdvancedFilterProps<Config>) {
   const { t } = useTranslation(["common"]);
   const presentation = useTenonFormConfig();
@@ -120,17 +123,8 @@ export function AdvancedFilter<Config extends SearchConfig>({
   };
   const footerActionClassName =
     mode === "normal" ? "h-(--form-control-height) pointer-coarse:min-h-tn-touch" : "h-10";
-  return (
-    <section
-      ref={ref}
-      tabIndex={-1}
-      id={id}
-      aria-label={t("lists.advanced")}
-      className={cn(
-        "rounded-xl border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
-      )}
-    >
+  const content = (
+    <>
       <Tabs.Root
         value={mode}
         onValueChange={(next: unknown, details) => {
@@ -268,6 +262,23 @@ export function AdvancedFilter<Config extends SearchConfig>({
           </Button>
         </div>
       </div>
+    </>
+  );
+  if (embedded) {
+    return content;
+  }
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      id={id}
+      aria-label={t("lists.advanced")}
+      className={cn(
+        "rounded-xl border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
+      )}
+    >
+      {content}
     </section>
   );
 }

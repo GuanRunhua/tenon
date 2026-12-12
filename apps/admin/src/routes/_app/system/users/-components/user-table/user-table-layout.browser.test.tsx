@@ -105,18 +105,12 @@ it("uses account-scoped Users storage and keeps name/actions unhideable", async 
   await expect
     .element(page.getByRole("dialog", { name: "Table settings", exact: true }))
     .toBeVisible();
-  expect(
-    page
-      .getByRole("checkbox", { name: "Name", exact: true })
-      .query()
-      ?.getAttribute("aria-disabled"),
-  ).toBe("true");
-  expect(
-    page
-      .getByRole("checkbox", { name: "Actions", exact: true })
-      .query()
-      ?.getAttribute("aria-disabled"),
-  ).toBe("true");
+  await expect
+    .element(page.getByRole("checkbox", { name: "Name", exact: true }))
+    .toHaveAttribute("aria-disabled", "true");
+  await expect
+    .element(page.getByRole("checkbox", { name: "Actions", exact: true }))
+    .toHaveAttribute("aria-disabled", "true");
   await userEvent.click(page.getByRole("checkbox", { name: "Email", exact: true }));
   await expect
     .element(page.getByRole("checkbox", { name: "Email", exact: true }))

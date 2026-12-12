@@ -1,66 +1,38 @@
-import type {
-  DeepValue,
-  FieldAsyncValidateOrFn,
-  FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
-} from "@tanstack/react-form";
+import type { DeepValue, FieldAsyncValidateOrFn, FieldValidateOrFn } from "@tanstack/react-form";
+import { use } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useFieldValidity } from "../../../hooks/use-field-validity.ts";
 import { useTenonFormConfig } from "../../../hooks/use-tenon-form-config.ts";
 import type { TenonFormFieldOptions } from "../../../types/tenon-form-fields.types.ts";
 import type { TagFieldName, TenonFormTagInputProps } from "../../../types/tenon-form-tag.types.ts";
 import { getTagConditions, readTags } from "../../../utils/tag-value.util.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
 import { TagInputReadOnly } from "../components/tag-input-read-only/tag-input-read-only.tsx";
-import { TenonFormTagInput as TagInputControl } from "../tenon-form-tag-input.tsx";
+import type { TenonFormTagInput } from "../tenon-form-tag-input.tsx";
+
+const tagInputModuleLoader = createLazyModuleLoader(() => import("../tenon-form-tag-input.tsx"));
+
+function LazyTagInputControl<Model, Name extends TagFieldName<Model>>(
+  props: ComponentProps<typeof TenonFormTagInput<Model, Name>>,
+) {
+  const { TenonFormTagInput: Control } = use(tagInputModuleLoader.load());
+  return <Control {...props} />;
+}
 
 // Binds TagInput to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormTagInput<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormTagInput<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   // The validity stays mounted outside presentation so hidden/read-only values keep their restrictions.
   function TenonFormTagInput<
@@ -131,16 +103,22 @@ export function createTenonFormTagInput<
         }
       >
         {({ field, controlProps }) => (
-          <TagInputControl
-            key={`${options.name}:${validity.retirement}:${isEditable}`}
-            field={field}
-            controlProps={controlProps}
-            validity={validity}
-            allowClear={allowClear}
-            feedbackTone={feedbackTone}
-            placeholder={placeholder}
-            autoFocus={autoFocus}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={tagInputModuleLoader.reset}
+          >
+            <LazyTagInputControl
+              key={`${options.name}:${validity.retirement}:${isEditable}`}
+              field={field}
+              controlProps={controlProps}
+              validity={validity}
+              allowClear={allowClear}
+              feedbackTone={feedbackTone}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

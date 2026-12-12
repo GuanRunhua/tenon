@@ -1,12 +1,9 @@
-import type {
-  DeepValue,
-  FieldAsyncValidateOrFn,
-  FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
-} from "@tanstack/react-form";
-import { useLayoutEffect } from "react";
+import type { DeepValue, FieldAsyncValidateOrFn, FieldValidateOrFn } from "@tanstack/react-form";
+import { use, useLayoutEffect } from "react";
+import type { ComponentProps } from "react";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useTenonFormConfig } from "../../../hooks/use-tenon-form-config.ts";
 import { useTenonFormScope } from "../../../hooks/use-tenon-form-scope.ts";
@@ -16,53 +13,26 @@ import type {
   UploadFieldName,
   TenonFormUploadProps,
 } from "../../../types/tenon-form-upload.types.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
-import { TenonFormUpload as UploadControl, isUploadFieldValue } from "../tenon-form-upload.tsx";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
+import type { TenonFormUpload } from "../tenon-form-upload.tsx";
+import { isUploadFieldValue } from "../utils/upload-queue.util.ts";
+
+const uploadModuleLoader = createLazyModuleLoader(() => import("../tenon-form-upload.tsx"));
+
+function LazyUploadControl(props: ComponentProps<typeof TenonFormUpload>) {
+  const { TenonFormUpload: Control } = use(uploadModuleLoader.load());
+  return <Control {...props} />;
+}
 
 // Binds Upload to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormUpload<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormUpload<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   // Upload owns only temporary attempts; native Item keeps canonical values and business validation.
   function TenonFormUpload<
@@ -154,33 +124,45 @@ export function createTenonFormUpload<
         renderReadOnly={
           renderReadOnly ??
           (({ value }) => (
-            <UploadControl
-              key={`${name}:${controller.retirement}`}
-              controller={controller}
-              value={value}
-              multiple={multiple}
-              allowClear={allowClear}
-              canRemove={canRemove}
-              readOnly
-              disabled={disabled}
-            />
+            <LazyBoundary
+              fallback={<TenonFormControlFallback />}
+              variant="inline"
+              onRetry={uploadModuleLoader.reset}
+            >
+              <LazyUploadControl
+                key={`${name}:${controller.retirement}`}
+                controller={controller}
+                value={value}
+                multiple={multiple}
+                allowClear={allowClear}
+                canRemove={canRemove}
+                readOnly
+                disabled={disabled}
+              />
+            </LazyBoundary>
           ))
         }
       >
         {({ field, controlProps }) => (
-          <UploadControl
-            key={`${name}:${controller.retirement}`}
-            controller={controller}
-            value={field.state.value}
-            multiple={multiple}
-            accept={limits.accept}
-            allowClear={allowClear}
-            canRemove={canRemove}
-            controlProps={controlProps}
-            // The declared state; the view adds the workflow lock itself and keeps its queue shown.
-            disabled={disabled}
-            onBlur={field.handleBlur}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={uploadModuleLoader.reset}
+          >
+            <LazyUploadControl
+              key={`${name}:${controller.retirement}`}
+              controller={controller}
+              value={field.state.value}
+              multiple={multiple}
+              accept={limits.accept}
+              allowClear={allowClear}
+              canRemove={canRemove}
+              controlProps={controlProps}
+              // The declared state; the view adds the workflow lock itself and keeps its queue shown.
+              disabled={disabled}
+              onBlur={field.handleBlur}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

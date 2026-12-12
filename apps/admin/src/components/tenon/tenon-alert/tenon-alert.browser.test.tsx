@@ -10,6 +10,7 @@ import { TenonConfigProvider } from "#/components/tenon/tenon-config-provider/te
 import { Button } from "#/components/ui/button.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import type { TenonConfigInput } from "#/lib/types/tenon-config.types.ts";
+import { setReducedMotion } from "#test/emulated-media.ts";
 
 import { TenonAlert } from "./tenon-alert.tsx";
 
@@ -484,4 +485,133 @@ it("keeps a coarse title-row action at 28px with a 44px target on the first line
   expect(wrapped.action.left).toBeGreaterThanOrEqual(wrapped.title.right);
   expect(wrapped.action.width).toBeLessThanOrEqual((content?.width ?? 0) * 0.4 + 1);
   expect(wrapped.action.height).toBeGreaterThan(28);
+});
+
+it("cancels an external unmount during exit without a late callback and retains React callback-ref cleanup", async () => {
+  await setReducedMotion("no-preference");
+  let closes = 0;
+  let cleanups = 0;
+  let root: HTMLDivElement | null = null;
+  const screen = await mount(
+    <TenonAlert
+      title="Unmounted notice"
+      ref={(node) => {
+        root = node;
+        return () => {
+          root = null;
+          cleanups += 1;
+        };
+      }}
+      onClose={() => {
+        closes += 1;
+      }}
+    />,
+  );
+  const alert = screen.container.querySelector<HTMLElement>('[data-slot="alert"]');
+  if (!alert) {
+    throw new Error("Expected the mounted Alert");
+  }
+  expect(root).toBe(alert);
+  document.addEventListener(
+    "click",
+    () => alert.getAnimations().forEach((animation) => animation.pause()),
+    { once: true },
+  );
+  const close = screen.getByRole("button", { name: "Close", exact: true });
+  await userEvent.click(close);
+  const animation = alert.getAnimations()[0];
+  if (!animation) {
+    throw new Error("Expected a running Alert exit animation");
+  }
+  const completion = animation.finished.then(
+    () => "finished",
+    () => "cancelled",
+  );
+  await screen.unmount();
+  expect(await completion).toBe("cancelled");
+  await userEvent.hover(document.body);
+  expect(closes).toBe(0);
+  expect(cleanups).toBe(1);
+  expect(root).toBeNull();
+});
+
+it("completes normal-motion exit once, ignores repeat activation, and accepts a later close", async () => {
+  await setReducedMotion("no-preference");
+  let closes = 0;
+  const screen = await mount(
+    <TenonAlert
+      title="Retained notice"
+      description="Details"
+      onClose={() => {
+        closes += 1;
+      }}
+    />,
+  );
+  const alert = screen.container.querySelector<HTMLElement>('[data-slot="alert"]');
+  if (!alert) {
+    throw new Error("Expected the mounted Alert");
+  }
+  alert.getAnimations().forEach((animation) => animation.finish());
+  const close = screen.getByRole("button", { name: "Close", exact: true });
+  document.addEventListener(
+    "keydown",
+    () => alert.getAnimations().forEach((animation) => animation.pause()),
+    { once: true },
+  );
+  close.element().focus();
+  await userEvent.keyboard("{Enter}");
+  const animation = alert.getAnimations()[0];
+  if (!animation) {
+    throw new Error("Expected a running Alert exit animation");
+  }
+  expect(closes).toBe(0);
+  await userEvent.keyboard("{Enter}{Enter}");
+  expect(alert.getAnimations()).toStrictEqual([animation]);
+  expect(closes).toBe(0);
+  animation.finish();
+  await expect.poll(() => closes).toBe(1);
+  expect(alert.getAnimations()).toHaveLength(0);
+  await expect.element(close).toHaveFocus();
+  // A retained owner can accept a later distinct close request.
+  await userEvent.keyboard("{Enter}");
+  alert.getAnimations().forEach((entry) => entry.finish());
+  await expect.poll(() => closes).toBe(2);
+});
+
+it("does not replay normal-motion entry or disturb focus when content, locale or config change while mounted", async () => {
+  await setReducedMotion("no-preference");
+  const i18n = createI18n();
+  const tree = (title: string, config: TenonConfigInput) => (
+    <I18nextProvider i18n={i18n}>
+      <TenonConfigProvider config={config}>
+        <TenonAlert status="warning" title={title} description="Details" onClose={() => {}} />
+        <input aria-label="Draft" />
+      </TenonConfigProvider>
+    </I18nextProvider>
+  );
+  const screen = await render(tree("First title", {}));
+  const alert = screen.container.querySelector<HTMLElement>('[data-slot="alert"]');
+  if (!alert) {
+    throw new Error("Expected the mounted Alert");
+  }
+  alert.getAnimations().forEach((animation) => animation.finish());
+  const draft = screen.getByRole("textbox", { name: "Draft" });
+  await userEvent.fill(draft, "Unsaved draft");
+  await i18n.changeLanguage("zh-CN");
+  await expect
+    .element(screen.getByRole("button", { name: "关闭", exact: true }))
+    .toBeInTheDocument();
+  await screen.rerender(
+    tree("Second title", {
+      themeMode: "dark",
+      components: {
+        alert: { isIconFilled: false, isSurfaceEmphasized: false, isTitleColored: false },
+      },
+    }),
+  );
+  await expect.element(screen.getByText("Second title")).toBeInTheDocument();
+  expect(screen.container.querySelector('[data-slot="alert"]')).toBe(alert);
+  expect(alert.getAnimations()).toHaveLength(0);
+  await expect.element(draft).toHaveValue("Unsaved draft");
+  await expect.element(draft).toHaveFocus();
 });

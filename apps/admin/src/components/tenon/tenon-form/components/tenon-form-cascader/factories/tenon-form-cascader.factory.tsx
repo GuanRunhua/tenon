@@ -1,13 +1,10 @@
-import type {
-  DeepValue,
-  FieldAsyncValidateOrFn,
-  FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
-} from "@tanstack/react-form";
-import { useMemo } from "react";
+import type { DeepValue, FieldAsyncValidateOrFn, FieldValidateOrFn } from "@tanstack/react-form";
+import { use, useMemo } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useFieldValidity } from "../../../hooks/use-field-validity.ts";
 import { useTenonFormConfig } from "../../../hooks/use-tenon-form-config.ts";
@@ -16,58 +13,37 @@ import type {
   TenonFormCascaderProps,
 } from "../../../types/tenon-form-cascader.types.ts";
 import type { TenonFormFieldOptions } from "../../../types/tenon-form-fields.types.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
-import { TenonFormCascader as CascaderControl, CascaderReadOnly } from "../tenon-form-cascader.tsx";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
+import type { CascaderReadOnly, TenonFormCascader } from "../tenon-form-cascader.tsx";
 import {
   buildCascaderIndex,
   checkCascaderConfig,
   getCascaderCountIssue,
 } from "../utils/cascader-core.util.ts";
 
+const cascaderModuleLoader = createLazyModuleLoader(() => import("../tenon-form-cascader.tsx"));
+
+function LazyCascaderControl<Model, Name extends CascaderFieldName<Model>>(
+  props: ComponentProps<typeof TenonFormCascader<Model, Name>>,
+) {
+  const { TenonFormCascader: Control } = use(cascaderModuleLoader.load());
+  return <Control {...props} />;
+}
+
+function LazyCascaderReadOnly(props: ComponentProps<typeof CascaderReadOnly>) {
+  const { CascaderReadOnly: ReadOnly } = use(cascaderModuleLoader.load());
+  return <ReadOnly {...props} />;
+}
+
 // Binds Cascader to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormCascader<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormCascader<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   function TenonFormCascader<
     const Name extends CascaderFieldName<Model>,
@@ -138,30 +114,42 @@ export function createTenonFormCascader<
         renderReadOnly={
           renderReadOnly ??
           (({ value, name }) => (
-            <CascaderReadOnly
-              store={form.store}
-              name={String(name)}
-              field={form.getFieldInfo(item.name).instance ?? undefined}
-              index={index}
-              value={value}
-              multiple={multiple}
-              maxTagCount={maxTagCount}
-              disabled={item.disabled ?? profile.disabled}
-            />
+            <LazyBoundary
+              fallback={<TenonFormControlFallback />}
+              variant="inline"
+              onRetry={cascaderModuleLoader.reset}
+            >
+              <LazyCascaderReadOnly
+                store={form.store}
+                name={String(name)}
+                field={form.getFieldInfo(item.name).instance ?? undefined}
+                index={index}
+                value={value}
+                multiple={multiple}
+                maxTagCount={maxTagCount}
+                disabled={item.disabled ?? profile.disabled}
+              />
+            </LazyBoundary>
           ))
         }
       >
         {({ field, controlProps }) => (
-          <CascaderControl<Model, Name>
-            field={field}
-            controlProps={controlProps}
-            index={index}
-            multiple={multiple}
-            allowClear={allowClear}
-            maxSelected={maxSelected}
-            maxTagCount={maxTagCount}
-            showSearch={showSearch ?? profile.cascader.showSearch}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={cascaderModuleLoader.reset}
+          >
+            <LazyCascaderControl<Model, Name>
+              field={field}
+              controlProps={controlProps}
+              index={index}
+              multiple={multiple}
+              allowClear={allowClear}
+              maxSelected={maxSelected}
+              maxTagCount={maxTagCount}
+              showSearch={showSearch ?? profile.cascader.showSearch}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

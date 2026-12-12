@@ -483,6 +483,7 @@ it("asks instead of retaining while an upload is still in progress", async () =>
   await open(fixture, "/upload");
   await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "Draft name");
   await expect.poll(draftTabs).toStrictEqual(["/upload"]);
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
   // The picker is a hidden native file input, which no role or label locator reaches.
   const picker = document.querySelector('input[type="file"]');
   if (!(picker instanceof HTMLInputElement)) {

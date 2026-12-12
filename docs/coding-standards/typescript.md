@@ -7,7 +7,7 @@
 ## Inference and function boundaries
 
 - Let TypeScript infer local variables, defaulted parameters and contextually typed callback parameters; annotate parameters that have no type context.
-- Declare a function's return type when it defines an independently maintained public contract. Preserve schema, framework and generic-builder inference when it supplies the contract; exporting a value alone does not require a handwritten return type.
+- Declare a function's return type when it defines an independently maintained public contract. Preserve schema, framework and generic-builder inference when it supplies the contract; exporting a value alone does not require a handwritten return type. In compiled shared packages (`packages/*`), generic schema factories and widely reused schemas may annotate explicit named generic types or `z.ZodType<Out, In>` to prevent emitted `.d.ts` bloat, provided packed consumer checks still prove exact inference ([artifact contract](../tooling.md#artifact-contract)).
 
 ## Types
 

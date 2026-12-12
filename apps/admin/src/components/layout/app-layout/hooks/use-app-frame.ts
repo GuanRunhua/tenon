@@ -334,6 +334,18 @@ export function useCreateAppFrame() {
         : null;
       const panel = document.querySelector<HTMLElement>("[data-app-subpanel]");
       const content = mainRef.current?.getBoundingClientRect();
+      const contentLeft = content?.left ?? 0;
+      const contentWidth = content?.width ?? 0;
+      // Fixed footer width reads --app-content-width; publish the measured column box first so
+      // footer height is measured at the actual column width rather than the initial 0px.
+      const leftVar = `${contentLeft}px`;
+      const widthVar = `${contentWidth}px`;
+      if (frame.style.getPropertyValue("--app-content-left") !== leftVar) {
+        frame.style.setProperty("--app-content-left", leftVar);
+      }
+      if (frame.style.getPropertyValue("--app-content-width") !== widthVar) {
+        frame.style.setProperty("--app-content-width", widthVar);
+      }
       const utilities = frame.querySelector<HTMLElement>("[data-app-utilities]");
       if (
         utilities &&
@@ -374,8 +386,8 @@ export function useCreateAppFrame() {
           tabs?.querySelector<HTMLElement>(".page-tab-body")?.getBoundingClientRect().height ?? 0,
         footerHeight: footer?.getBoundingClientRect().height ?? 0,
         floatGap: gap,
-        contentLeft: content?.left ?? 0,
-        contentWidth: content?.width ?? 0,
+        contentLeft,
+        contentWidth,
         isSidebarOpen: open,
       };
       const variables = toFrameVariables(next, layout.isFooterVisible && layout.isFooterFixed);

@@ -57,22 +57,35 @@ try {
     writeFileSync(path, source);
   }
   assert.equal(cases.length, 7);
-  for (const [filename, , isRejected] of cases) {
-    const result = spawnSync(
-      process.execPath,
-      [
-        fileURLToPath(new URL("./bin/vp", import.meta.resolve("vite-plus/package.json"))),
-        "lint",
-        "--deny-warnings",
-        filename,
-      ],
-      { cwd: FIXTURE_ROOT, encoding: "utf8", timeout: 15000 },
+  const result = spawnSync(
+    process.execPath,
+    [
+      fileURLToPath(new URL("./bin/vp", import.meta.resolve("vite-plus/package.json"))),
+      "lint",
+      "--deny-warnings",
+      "--format",
+      "json",
+      ...cases.map(([filename]) => filename),
+    ],
+    { cwd: FIXTURE_ROOT, encoding: "utf8", timeout: 15000 },
+  );
+  assert.ifError(result.error);
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.number_of_files, cases.length);
+  const expectedRejected = new Set(
+    cases.filter(([, , isRejected]) => isRejected).map(([filename]) => filename),
+  );
+  const actualRejected = new Set();
+  for (const diagnostic of report.diagnostics) {
+    assert.equal(
+      diagnostic.code,
+      "tenon-imports(no-renamed-import)",
+      `${diagnostic.filename}: ${diagnostic.code}`,
     );
-    assert.ifError(result.error);
-    const diagnostic = result.stdout + result.stderr;
-    assert.equal(result.status, isRejected ? 1 : 0, `${filename}\n${diagnostic}`);
-    assert.equal(diagnostic.includes("tenon-imports(no-renamed-import)"), isRejected, diagnostic);
+    actualRejected.add(diagnostic.filename);
   }
+  assert.deepEqual(actualRejected, expectedRejected);
   console.log(`Renamed imports passed (${cases.length} real lint CLI cases).`);
 } finally {
   rmSync(FIXTURE_ROOT, { recursive: true, force: true });

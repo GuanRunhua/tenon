@@ -10,7 +10,7 @@ import { buildArtifact, readWorkerModules } from "#test/build.ts";
 import { createAuthRequest, createTestRuntime } from "#test/runtime.ts";
 
 it("returns a reset response while delivery runs and keeps the Worker client open for its final write", async () => {
-  const runtime = createTestRuntime();
+  const runtime = createTestRuntime({ passwordHasher: "scrypt" });
   const directory = await mkdtemp(join(tmpdir(), "tenon-background-worker-"));
   const providerStarted = Promise.withResolvers<void>();
   const releaseProvider = Promise.withResolvers<void>();

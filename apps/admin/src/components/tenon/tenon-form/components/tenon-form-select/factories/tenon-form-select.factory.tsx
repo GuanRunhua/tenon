@@ -1,13 +1,10 @@
-import type {
-  DeepValue,
-  FieldAsyncValidateOrFn,
-  FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
-} from "@tanstack/react-form";
+import type { DeepValue, FieldAsyncValidateOrFn, FieldValidateOrFn } from "@tanstack/react-form";
 import type { QueryKey } from "@tanstack/react-query";
-import { useState } from "react";
+import { use, useState } from "react";
+import type { ComponentProps } from "react";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import type {
   MultipleSelectFieldName,
@@ -18,58 +15,46 @@ import type {
   TenonFormSelectProps,
 } from "../../../types/tenon-form-fields.types.ts";
 import { hasContent } from "../../../utils/react-node.util.ts";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
 import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
 import { SelectReadOnly } from "../components/select-read-only/select-read-only.tsx";
-import { TenonFormSelect as SelectControl } from "../tenon-form-select.tsx";
+import type { TenonFormSelect } from "../tenon-form-select.tsx";
 import type { SelectKnownOptions } from "../types/tenon-form-select.types.ts";
 import { resolveSelectMode } from "../utils/select-mode.util.ts";
 import { checkStaticOptions, readSelectedValues } from "../utils/select-option.util.ts";
 
-// Binds Select to a native form through the internal Item. useTenonFormFields calls it once per
-// form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormSelect<
+const selectModuleLoader = createLazyModuleLoader(() => import("../tenon-form-select.tsx"));
+
+function LazySelectControl<
   Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
+  Name extends SelectFieldName<Model> | MultipleSelectFieldName<Model>,
+  Option extends TenonFormSelectOption<SelectOptionValue<Model, Name>>,
+  PageParam,
+  QueryFnData,
+  QueryError,
+  QueryData,
+  QueryKeyType extends QueryKey,
 >(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
+  props: ComponentProps<
+    typeof TenonFormSelect<
+      Model,
+      Name,
+      Option,
+      PageParam,
+      QueryFnData,
+      QueryError,
+      QueryData,
+      QueryKeyType
+    >
   >,
 ) {
+  const { TenonFormSelect: Control } = use(selectModuleLoader.load());
+  return <Control {...props} />;
+}
+
+// Binds Select to a native form through the internal Item. useTenonFormFields calls it once per
+// form, so the member keeps the identity the hook keys on that form.
+export function createTenonFormSelect<Model>(TenonFormItem: TenonFormItemComponent<Model>) {
   // Select takes a single or multiple name, typed options or an async source, and keeps the
   // names it has seen for selected values across searches and read-only switches. Its option type
   // comes from `options` or the source's `transform`; `const` keeps inline option values literal,
@@ -157,21 +142,27 @@ export function createTenonFormSelect<
         }
       >
         {({ field, controlProps }) => (
-          <SelectControl
-            field={field}
-            controlProps={controlProps}
-            mode={mode}
-            options={options}
-            source={source}
-            selectedOptions={selectedOptions}
-            knownOptions={knownOptions}
-            showSearch={showSearch}
-            virtual={virtual}
-            placeholder={placeholder}
-            autoFocus={autoFocus}
-            renderOption={renderOption}
-            hasLabel={hasContent(itemOptions.label)}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={selectModuleLoader.reset}
+          >
+            <LazySelectControl
+              field={field}
+              controlProps={controlProps}
+              mode={mode}
+              options={options}
+              source={source}
+              selectedOptions={selectedOptions}
+              knownOptions={knownOptions}
+              showSearch={showSearch}
+              virtual={virtual}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              renderOption={renderOption}
+              hasLabel={hasContent(itemOptions.label)}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

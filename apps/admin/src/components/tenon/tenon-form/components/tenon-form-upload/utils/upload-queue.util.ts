@@ -1,6 +1,9 @@
+import type { DeepValue } from "@tanstack/react-form";
+
 import type {
   TenonFormUploadAttachment,
   TenonFormUploadAdapter,
+  UploadFieldName,
 } from "../../../types/tenon-form-upload.types.ts";
 
 export type UploadLimits = {
@@ -348,4 +351,19 @@ export function createUploadQueue<Attachment extends TenonFormUploadAttachment>(
       cancelWork();
     },
   };
+}
+
+// Adapter results are checked before arrival; corrective removals keep malformed siblings untouched.
+export function isUploadFieldValue<Model, Name extends UploadFieldName<Model>>(
+  value: unknown,
+  multiple: boolean,
+  canRemove: boolean,
+): value is DeepValue<Model, Name> {
+  if (multiple) {
+    return Array.isArray(value);
+  }
+  if (value === null) {
+    return canRemove;
+  }
+  return isAttachment(value);
 }

@@ -358,8 +358,8 @@ it("offers the settings popover without Density or pins and keeps Full screen, w
   await userEvent.click(gear);
   const popover = page.getByRole("dialog", { name: "Table settings", exact: true });
   await expect.element(popover).toBeVisible();
+  await expect.poll(() => popover.getByRole("checkbox").elements().length).toBe(2);
   expect(popover.getByRole("combobox", { name: "Density" }).elements()).toHaveLength(0);
-  expect(popover.getByRole("checkbox").elements()).toHaveLength(2);
   expect(popover.getByRole("button", { name: /^(Pin|Unpin) / }).elements()).toHaveLength(0);
 });
 

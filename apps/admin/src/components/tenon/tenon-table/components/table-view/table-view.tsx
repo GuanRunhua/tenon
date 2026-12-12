@@ -3,6 +3,7 @@ import { RiArrowRightSLine, RiCloseLine, RiListCheck, RiWifiOffLine } from "@rem
 import type { FlatNamespace } from "i18next";
 import {
   isValidElement,
+  use,
   useCallback,
   useContext,
   useEffect,
@@ -11,11 +12,12 @@ import {
   useRef,
   useState,
 } from "react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 
 import { ReadErrorAlert } from "#/components/errors/read-error-alert/read-error-alert.tsx";
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
 import { TenonAlert } from "#/components/tenon/tenon-alert/tenon-alert.tsx";
 import { SearchHighlightContext } from "#/components/tenon/tenon-search-highlight/hooks/use-search-highlight.ts";
 import { Button } from "#/components/ui/button.tsx";
@@ -23,11 +25,12 @@ import { Sheet, SheetClose, SheetContent, SheetTitle } from "#/components/ui/she
 import { useMediaQuery } from "#/hooks/use-media-query.ts";
 import { PageGuardContext } from "#/hooks/use-page-guard.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 import { tenonConfigSchema } from "#/lib/schemas/tenon-config.schema.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { DEFAULT_PAGE_SIZE } from "@tenon/contracts";
-import type { ListPagination } from "@tenon/contracts";
+import type { ListPagination, SearchConfig } from "@tenon/contracts";
 
 import { ROW_OPEN_COLUMN_ID } from "../../constants/tenon-table.constants.ts";
 import { useFilterFieldLabels } from "../../hooks/use-filter-field-labels.ts";
@@ -41,7 +44,7 @@ import { getColumnLabels } from "../../utils/column-labels.util.ts";
 import { countFilterRules } from "../../utils/filter-tree.util.ts";
 import { changeNormalFilterValue } from "../../utils/normal-filter.util.ts";
 import { captureTableIntent, invalidateTableKeyword } from "../../utils/table-intent.util.ts";
-import { AdvancedFilter } from "../advanced-filter/advanced-filter.tsx";
+import type { AdvancedFilter } from "../advanced-filter/advanced-filter.tsx";
 import { DataCards } from "../data-cards/data-cards.tsx";
 import { DataTable } from "../data-table/data-table.tsx";
 import { FilterChips } from "../filter-chips/filter-chips.tsx";
@@ -62,6 +65,17 @@ type TableViewProps<
   temporarilyVisibleColumnIds?: readonly string[];
   isColumnPreferenceLocked?: boolean;
 };
+
+const advancedFilterLoader = createLazyModuleLoader(
+  () => import("../advanced-filter/advanced-filter.tsx"),
+);
+
+function LazyAdvancedFilter<Config extends SearchConfig>(
+  props: ComponentProps<typeof AdvancedFilter<Config>>,
+) {
+  const { AdvancedFilter: Filter } = use(advancedFilterLoader.load());
+  return <Filter {...props} />;
+}
 
 // Use the global scalar contract for local overrides too; undefined inherits and zero survives.
 const LOADING_DELAY_MS_SCHEMA =
@@ -164,6 +178,7 @@ export function TableView<
   const isUnframed = isCardLayout && !isFullscreen;
   const [isPinCapped, setIsPinCapped] = useState(false);
   const [isAdvancedFilterOpen, setIsAdvancedFilterOpen] = useState(false);
+  const [hasOpenedAdvancedFilter, setHasOpenedAdvancedFilter] = useState(false);
   const [advancedDraftKey, setAdvancedDraftKey] = useState(0);
   const [isDraftDirty, setIsDraftDirty] = useState(false);
   // Crossing 768px moves the editor between the inline section and the sheet, which would remount
@@ -177,6 +192,7 @@ export function TableView<
   // Every explicit opening starts from committed filters, even if an exit was interrupted.
   function toggleAdvancedFilter() {
     if (!isAdvancedFilterOpen) {
+      setHasOpenedAdvancedFilter(true);
       setAdvancedDraftKey((key) => key + 1);
     }
     setIsDraftDirty(false);
@@ -286,6 +302,7 @@ export function TableView<
     if (!isAdvancedFilterOpen || search.filter !== undefined) {
       setAdvancedDraftKey((key) => key + 1);
     }
+    setHasOpenedAdvancedFilter(true);
     setIsAdvancedFilterOpen(true);
   }
   const quickFiltersDisabled = isDraftDirty || (search.filter !== undefined && !showAdvanced);
@@ -298,7 +315,8 @@ export function TableView<
     disabled: quickFiltersDisabled,
     onOpenAdvanced: openAdvanced,
   });
-  // The newly revealed form precedes its trigger in DOM order; focus it only when opened.
+  // The newly revealed container precedes its trigger in DOM order and stays outside Suspense, so
+  // focus moves immediately on open and a late chunk arrival never steals focus if the user moved.
   useEffect(() => {
     if (showAdvanced && isAdvancedFilterOpen) {
       panelRef.current?.focus();
@@ -362,38 +380,57 @@ export function TableView<
     emptyContent = renderEmpty();
   }
   const advancedFilter = (
-    <AdvancedFilter
-      key={`${advancedDraftKey}:${committedFiltersKey}`}
+    <section
       ref={panelRef}
       id={panelId}
-      config={definition}
-      filter={search.filter}
-      values={filterValues}
-      definition={advancedDefinition}
-      fields={fields}
-      labelField={labelField}
-      labelValue={labelValue}
-      valueGroups={valueGroups}
-      builder={!isPhone}
-      onDirtyChange={setIsDraftDirty}
-      onApply={(filter) => void setFilter(filter)}
-      onApplyNormal={(values) => {
-        // A declined discard prompt keeps the phone sheet and its draft, as a quick filter's popup.
-        void captureTableIntent(setSearch, () => setFilterValues(values)).then((accepted) => {
-          if (accepted && isPhone) {
-            setIsDraftDirty(false);
-            setIsAdvancedFilterOpen(false);
-          }
-        });
-      }}
-      onClear={(mode) => {
-        if (mode === "builder") {
-          void setFilter(undefined);
-        } else if (search.filter === undefined) {
-          void setFilterValues({});
-        }
-      }}
-    />
+      tabIndex={-1}
+      aria-label={t("common:lists.advanced")}
+      className={cn(
+        "rounded-xl border bg-card p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "forced-colors:focus-visible:outline-2 forced-colors:focus-visible:outline-offset-2 forced-colors:focus-visible:outline-[Highlight] forced-colors:focus-visible:outline-solid",
+      )}
+    >
+      {hasOpenedAdvancedFilter && (
+        <LazyBoundary
+          fallback={<div data-tenon-table-filter-loading="" className="min-h-24" />}
+          resetKey={advancedDraftKey}
+          onRetry={advancedFilterLoader.reset}
+        >
+          <LazyAdvancedFilter
+            key={`${advancedDraftKey}:${committedFiltersKey}`}
+            id={panelId}
+            embedded
+            config={definition}
+            filter={search.filter}
+            values={filterValues}
+            definition={advancedDefinition}
+            fields={fields}
+            labelField={labelField}
+            labelValue={labelValue}
+            valueGroups={valueGroups}
+            builder={!isPhone}
+            onDirtyChange={setIsDraftDirty}
+            onApply={(filter) => void setFilter(filter)}
+            onApplyNormal={(values) => {
+              // A declined discard prompt keeps the phone sheet and its draft, as a quick filter's popup.
+              void captureTableIntent(setSearch, () => setFilterValues(values)).then((accepted) => {
+                if (accepted && isPhone) {
+                  setIsDraftDirty(false);
+                  setIsAdvancedFilterOpen(false);
+                }
+              });
+            }}
+            onClear={(mode) => {
+              if (mode === "builder") {
+                void setFilter(undefined);
+              } else if (search.filter === undefined) {
+                void setFilterValues({});
+              }
+            }}
+          />
+        </LazyBoundary>
+      )}
+    </section>
   );
   // Retained editors stay under the same parent across pending/error/empty Query transitions.
   const dataRegion = isCardLayout ? (

@@ -1,69 +1,46 @@
-import type {
-  DeepValue,
-  FieldAsyncValidateOrFn,
-  FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
-} from "@tanstack/react-form";
+import type { DeepValue, FieldAsyncValidateOrFn, FieldValidateOrFn } from "@tanstack/react-form";
+import { use } from "react";
+import type { ComponentProps } from "react";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import type { TenonFormFieldOptions } from "../../../types/tenon-form-fields.types.ts";
 import type {
   TenonFormTreeSelectProps,
   TreeSelectFieldName,
 } from "../../../types/tenon-form-tree-select.types.ts";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
 import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
-import {
-  TenonFormTreeSelect as TreeSelectControl,
+import type {
+  TenonFormTreeSelect,
   TreeSelectReadOnly,
+  TreeSelectSelection,
 } from "../tenon-form-tree-select.tsx";
-import type { TreeSelectSelection } from "../tenon-form-tree-select.tsx";
+
+const treeSelectModuleLoader = createLazyModuleLoader(
+  () => import("../tenon-form-tree-select.tsx"),
+);
+
+function LazyTreeSelectControl<
+  Model,
+  Name extends TreeSelectFieldName<Model>,
+  TNode extends object,
+>(props: ComponentProps<typeof TenonFormTreeSelect<Model, Name, TNode>>) {
+  const { TenonFormTreeSelect: Control } = use(treeSelectModuleLoader.load());
+  return <Control {...props} />;
+}
+
+function LazyTreeSelectReadOnly<TNode extends object>(
+  props: ComponentProps<typeof TreeSelectReadOnly<TNode>>,
+) {
+  const { TreeSelectReadOnly: ReadOnly } = use(treeSelectModuleLoader.load());
+  return <ReadOnly {...props} />;
+}
 
 // Binds TreeSelect to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormTreeSelect<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-) {
+export function createTenonFormTreeSelect<Model>(TenonFormItem: TenonFormItemComponent<Model>) {
   // TreeSelect takes a string name, or a string-array name with `multiple`; its node type comes
   // from `treeData`, and read-only shows the path or name as `display` asks.
   function TenonFormTreeSelect<
@@ -133,17 +110,33 @@ export function createTenonFormTreeSelect<
         renderReadOnly={
           renderReadOnly ??
           (({ value }) => (
-            <TreeSelectReadOnly value={value} options={options} isMultiple={selection.isMultiple} />
+            <LazyBoundary
+              fallback={<TenonFormControlFallback />}
+              variant="inline"
+              onRetry={treeSelectModuleLoader.reset}
+            >
+              <LazyTreeSelectReadOnly
+                value={value}
+                options={options}
+                isMultiple={selection.isMultiple}
+              />
+            </LazyBoundary>
           ))
         }
       >
         {({ field, controlProps }) => (
-          <TreeSelectControl
-            field={field}
-            controlProps={controlProps}
-            options={options}
-            selection={selection}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={treeSelectModuleLoader.reset}
+          >
+            <LazyTreeSelectControl
+              field={field}
+              controlProps={controlProps}
+              options={options}
+              selection={selection}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

@@ -23,7 +23,7 @@ const TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 const TRACEPARENT = `00-${TRACE_ID}-00f067aa0ba902b7-01`;
 
 it("shares one trace ID between the Worker entry's diagnostics and the app's lines", async () => {
-  const runtime = createTestRuntime();
+  const runtime = createTestRuntime({ passwordHasher: "scrypt" });
   const lines: string[] = [];
   for (const level of ["error", "info"] as const) {
     vi.spyOn(console, level).mockImplementation((line: unknown) => {
@@ -81,7 +81,7 @@ it("shares one trace ID between the Worker entry's diagnostics and the app's lin
 });
 
 it("writes the access line with the procedure, actor and incoming trace inside workerd", async () => {
-  const runtime = createTestRuntime();
+  const runtime = createTestRuntime({ passwordHasher: "scrypt" });
   const directory = await mkdtemp(join(tmpdir(), "tenon-trace-worker-"));
   const logs: WorkerdStructuredLog[] = [];
   let worker: Miniflare | undefined;

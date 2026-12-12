@@ -106,6 +106,7 @@ export async function mountSettings(preferences = DEFAULT_APPEARANCE) {
   await expect
     .poll(() => document.querySelector('[data-slot="sheet-content"]')?.hasAttribute("data-open"))
     .toBe(true);
+  await expect.poll(() => document.querySelector("[data-settings-sheet-loading]")).toBeNull();
   page.getByRole("button", { name: "Close settings" }).element().focus();
   await openColor();
   return { account, cache, i18n };

@@ -15,7 +15,7 @@ let runtime: ReturnType<typeof createTestRuntime>;
 beforeAll(async () => {
   // The seed refuses while any super administrator exists, so this file owns its database.
   database = await createTestDatabase(inject("databaseServerUrl"));
-  runtime = createTestRuntime({ databaseUrl: database.url });
+  runtime = createTestRuntime({ databaseUrl: database.url, passwordHasher: "scrypt" });
   return async () => {
     try {
       await runtime.pool.end();

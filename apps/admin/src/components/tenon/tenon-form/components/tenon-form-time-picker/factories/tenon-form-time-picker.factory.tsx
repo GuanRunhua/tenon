@@ -3,12 +3,13 @@ import type {
   DeepValue,
   FieldAsyncValidateOrFn,
   FieldValidateOrFn,
-  FormAsyncValidateOrFn,
-  FormValidateOrFn,
-  ReactFormExtendedApi,
 } from "@tanstack/react-form";
-import { useCallback } from "react";
+import { use, useCallback } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
+
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 
 import { useFieldValidity } from "../../../hooks/use-field-validity.ts";
 import type { TenonFormFieldOptions } from "../../../types/tenon-form-fields.types.ts";
@@ -19,54 +20,30 @@ import type {
 } from "../../../types/tenon-form-time.types.ts";
 import { getTimeValueIssue, resolveTimeBounds } from "../../../utils/time-value.util.ts";
 import type { TimeIssue } from "../../../utils/time-value.util.ts";
-import type { TenonFormItemComponent } from "../../tenon-form-item/tenon-form-item.tsx";
+import { TenonFormControlFallback } from "../../tenon-form-control-fallback/tenon-form-control-fallback.tsx";
+import type {
+  TenonFormItemComponent,
+  TenonFormMemberHost,
+} from "../../tenon-form-item/tenon-form-item.tsx";
 import { TenonFormValueSymbol } from "../../tenon-form-value-symbol/tenon-form-value-symbol.tsx";
-import { TenonFormTimePicker as TimeControl } from "../tenon-form-time-picker.tsx";
+import type { TenonFormTimePicker } from "../tenon-form-time-picker.tsx";
+
+const timePickerModuleLoader = createLazyModuleLoader(
+  () => import("../tenon-form-time-picker.tsx"),
+);
+
+function LazyTimeControl<Model, Name extends DeepKeys<Model> & TimeFieldName<Model>>(
+  props: ComponentProps<typeof TenonFormTimePicker<Model, Name>>,
+) {
+  const { TenonFormTimePicker: Control } = use(timePickerModuleLoader.load());
+  return <Control {...props} />;
+}
 
 // Binds TimePicker to a native form through the internal Item. useTenonFormFields calls it once per
 // form, so the member keeps the identity the hook keys on that form.
-export function createTenonFormTimePicker<
-  Model,
-  FormOnMount extends undefined | FormValidateOrFn<Model>,
-  FormOnChange extends undefined | FormValidateOrFn<Model>,
-  FormOnChangeAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnBlur extends undefined | FormValidateOrFn<Model>,
-  FormOnBlurAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnSubmit extends undefined | FormValidateOrFn<Model>,
-  FormOnSubmitAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnDynamic extends undefined | FormValidateOrFn<Model>,
-  FormOnDynamicAsync extends undefined | FormAsyncValidateOrFn<Model>,
-  FormOnServer extends undefined | FormAsyncValidateOrFn<Model>,
-  SubmitMeta,
->(
-  form: ReactFormExtendedApi<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
-  TenonFormItem: TenonFormItemComponent<
-    Model,
-    FormOnMount,
-    FormOnChange,
-    FormOnChangeAsync,
-    FormOnBlur,
-    FormOnBlurAsync,
-    FormOnSubmit,
-    FormOnSubmitAsync,
-    FormOnDynamic,
-    FormOnDynamicAsync,
-    FormOnServer,
-    SubmitMeta
-  >,
+export function createTenonFormTimePicker<Model>(
+  form: TenonFormMemberHost<Model>,
+  TenonFormItem: TenonFormItemComponent<Model>,
 ) {
   // Clock members reuse the native temporal validation slots without a second field.
   function TenonFormTimePicker<
@@ -144,23 +121,29 @@ export function createTenonFormTimePicker<
         }
       >
         {({ field, controlProps }) => (
-          <TimeControl
-            key={options.name}
-            field={field}
-            controlProps={controlProps}
-            precision={precision}
-            bounds={bounds}
-            getMessage={getMessage}
-            allowClear={allowClear}
-            placeholder={placeholder}
-            autoFocus={autoFocus}
-            slotProps={slotProps}
-            openOnFocus={openOnFocus}
-            open={open}
-            defaultOpen={defaultOpen}
-            onOpenChange={onOpenChange}
-            validity={validity}
-          />
+          <LazyBoundary
+            fallback={<TenonFormControlFallback />}
+            variant="inline"
+            onRetry={timePickerModuleLoader.reset}
+          >
+            <LazyTimeControl
+              key={options.name}
+              field={field}
+              controlProps={controlProps}
+              precision={precision}
+              bounds={bounds}
+              getMessage={getMessage}
+              allowClear={allowClear}
+              placeholder={placeholder}
+              autoFocus={autoFocus}
+              slotProps={slotProps}
+              openOnFocus={openOnFocus}
+              open={open}
+              defaultOpen={defaultOpen}
+              onOpenChange={onOpenChange}
+              validity={validity}
+            />
+          </LazyBoundary>
         )}
       </TenonFormItem>
     );

@@ -85,6 +85,7 @@ it("filters in a bottom sheet with Normal fields alone, keeping a builder query 
   await expect.element(filterSheet).toBeVisible();
   expect(filterSheet.element().getAttribute("data-side")).toBe("bottom");
   // The sheet holds the only filter editor, in Normal mode, without tabs or the builder.
+  await expect.element(filtersPanel).toBeVisible();
   expect(filtersPanel.elements()).toHaveLength(1);
   expect(filterSheet.element().contains(filtersPanel.element())).toBe(true);
   expect(page.getByRole("tab").query()).toBeNull();

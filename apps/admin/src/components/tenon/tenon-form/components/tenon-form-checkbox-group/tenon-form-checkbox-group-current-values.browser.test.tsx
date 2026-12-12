@@ -223,6 +223,7 @@ it("current Upload admission already reads native capture-time records before qu
     );
   }
   await render(<UploadHarness />);
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
   // The native picker is hidden behind the Upload button, so no locator reaches it.
   const input = document.querySelector('input[type="file"]');
   if (!(input instanceof HTMLInputElement)) {

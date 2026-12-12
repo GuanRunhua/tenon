@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
-import { vi } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
@@ -218,6 +218,7 @@ export async function renderUpload(props: Props = {}) {
   } else {
     harness.screen = await render(<Harness {...props} />, { wrapper: Providers });
   }
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
 }
 
 // The picker is a hidden native file input, which no role or label locator reaches; the browser

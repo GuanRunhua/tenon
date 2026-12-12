@@ -365,20 +365,25 @@ async function renderUndoToast(
       <Toaster />
     </I18nextProvider>,
   );
-  // The delete took its row out of the list and acknowledges it with one flash, which ends
-  // before the undo, so a later flash belongs to the undo.
   await fixture.update({
     query: { data: { items: [] }, isSuccess: true, isPlaceholderData: false },
     trigger: "none",
   });
+  const flashTransitions: string[] = [];
+  let previousFlashId = fixture.actions().store.getState().flashRowId;
+  const unsubscribeFlash = fixture.actions().store.subscribe(() => {
+    const nextFlashId = fixture.actions().store.getState().flashRowId;
+    if (nextFlashId !== undefined && nextFlashId !== previousFlashId) {
+      flashTransitions.push(nextFlashId);
+    }
+    previousFlashId = nextFlashId;
+  });
+  onTestFinished(unsubscribeFlash);
   fixture.actions().onAcknowledged({
     rowId: "one",
     message: "Deleted One",
     undo: { write, success: "Restored One", name },
   });
-  const flashRowId = () => fixture.actions().store.getState().flashRowId;
-  await expect.poll(flashRowId).toBe("one");
-  await expect.poll(flashRowId).toBeUndefined();
   const undo = page.getByRole("button", { name: "Undo", exact: true });
   await expect.element(undo).toBeVisible();
   const toastElement = undo.element().closest<HTMLElement>('[data-slot="toast"]');
@@ -392,7 +397,7 @@ async function renderUndoToast(
       ?.style.getPropertyValue("--toast-timeout");
   const barPlayState = () =>
     toastElement.querySelector('[data-slot="toast-countdown"]')?.getAnimations()[0]?.playState;
-  return { fixture, undo, toastElement, countdown, barPlayState };
+  return { fixture, undo, toastElement, countdown, barPlayState, flashTransitions };
 }
 
 it("offers Undo bottom-right instead of the message, runs it once while busy, then confirms and flashes the row", async () => {
@@ -400,7 +405,11 @@ it("offers Undo bottom-right instead of the message, runs it once while busy, th
   const pending = Promise.withResolvers<void>();
   const write = vi.fn<(key: string) => Promise<void>>(() => pending.promise);
   onTestFinished(() => pending.resolve());
-  const { fixture, undo, toastElement, countdown } = await renderUndoToast(write);
+  const { fixture, undo, toastElement, countdown, flashTransitions } = await renderUndoToast(write);
+  // Confirm the delete flash ran (recorded from before onAcknowledged) and wait for it to finish
+  // before undo, so any later flash belongs to undo.
+  await expect.poll(() => flashTransitions).toStrictEqual(["one"]);
+  await expect.poll(() => fixture.actions().store.getState().flashRowId).toBeUndefined();
   expect(success).not.toHaveBeenCalled();
   expect(toastElement.textContent).toContain("Deleted One");
   expect(countdown()).toBe(`${TOAST_LONG_TIMEOUT}ms`);
@@ -417,7 +426,7 @@ it("offers Undo bottom-right instead of the message, runs it once while busy, th
   expect(undo.query()).toBeNull();
   expect(countdown()).toBe(`${TOAST_TIMEOUT}ms`);
   expect(success).not.toHaveBeenCalled();
-  await expect.poll(() => fixture.actions().store.getState().flashRowId).toBe("one");
+  await expect.poll(() => flashTransitions).toStrictEqual(["one", "one"]);
   await expect.element(trigger).toHaveFocus();
 });
 
@@ -426,7 +435,11 @@ it("retries an unconfirmed undo with its key and ends a rejection in the same to
     .fn<(key: string) => Promise<void>>()
     .mockRejectedValueOnce(new TenonCommunicationException("network"))
     .mockRejectedValueOnce(new Error("Local failure"));
-  const { fixture, undo, toastElement, countdown } = await renderUndoToast(write);
+  const { fixture, undo, toastElement, countdown, flashTransitions } = await renderUndoToast(write);
+  // Confirm the delete flash ran (recorded from before onAcknowledged) and wait for it to finish
+  // before undo, so any later flash belongs to undo.
+  await expect.poll(() => flashTransitions).toStrictEqual(["one"]);
+  await expect.poll(() => fixture.actions().store.getState().flashRowId).toBeUndefined();
   await userEvent.click(undo);
   const retry = page.getByRole("button", { name: "Try again", exact: true });
   await expect.element(retry).toBeVisible();

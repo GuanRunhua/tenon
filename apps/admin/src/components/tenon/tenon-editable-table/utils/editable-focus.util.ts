@@ -24,6 +24,36 @@ export function isEditableFocusTarget(
   return true;
 }
 
+export function hasOwnLazyControlPlaceholder(field: HTMLElement): boolean {
+  for (const placeholder of field.querySelectorAll("[data-tenon-form-loading]")) {
+    if (placeholder.closest("[data-form-field]") === field) {
+      return true;
+    }
+  }
+  return false;
+}
+
+// Returns the first editable field whose lazy control is still suspending ahead of any focusable
+// control, so row entry can focus it once its chunk mounts instead of leaving focus on a later cell.
+export function findPendingEditableEntryField(form: HTMLFormElement): HTMLElement | null {
+  for (const field of form.querySelectorAll<HTMLElement>(
+    '[data-slot="editable-table-field"] [data-form-field]',
+  )) {
+    const label = field.querySelector("label[for]");
+    const control =
+      label instanceof HTMLLabelElement
+        ? form.ownerDocument.getElementById(label.htmlFor)
+        : undefined;
+    if (isEditableFocusTarget(control)) {
+      return null;
+    }
+    if (hasOwnLazyControlPlaceholder(field)) {
+      return field;
+    }
+  }
+  return null;
+}
+
 export function focusEditableEntry(form: HTMLFormElement): boolean {
   for (const field of form.querySelectorAll<HTMLElement>(
     '[data-slot="editable-table-field"] [data-form-field]',

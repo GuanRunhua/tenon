@@ -741,13 +741,56 @@ function checkPackedMemberScope() {
     // @ts-expect-error Cursor requests do not accept an offset page.
     page: 1,
   };
+  // Explicit undefined remains legal for mode-excluded optional keys (including exactOptionalPropertyTypes).
+  const offsetWithUndefinedCursor: z.input<typeof contracts.roleSearchConfig.offsetInput> = {
+    after: undefined,
+    before: undefined,
+  };
+  const cursorWithUndefinedPage: z.input<typeof contracts.emailMessageSearchConfig.cursorInput> = {
+    pagination: "cursor",
+    page: undefined,
+  };
   // @ts-expect-error The Role procedure is offset-only.
   const invalidRoleMode: Inputs["role"]["list"] = { pagination: "cursor" };
   void invalidScope;
   void invalidCursor;
+  void offsetWithUndefinedCursor;
+  void cursorWithUndefinedPage;
   void invalidRoleMode;
 }
 void checkPackedMemberScope;
+
+// Emitted schema boundaries retain their concrete ZodObject / ZodPipe subclasses and shapes.
+const extendedOffsetInput = contracts.roleSearchConfig.offsetInput.extend({
+  extra: z.string().optional(),
+});
+assert.equal(extendedOffsetInput.parse({ extra: "ok" }).extra, "ok");
+assert.equal(
+  contracts.emailMessageSearchConfig.cursorInput.out.shape.pagination.parse("cursor"),
+  "cursor",
+);
+const filterTreeSchema = contracts.createFilterTreeSchema(contracts.userSearchConfig.filters);
+const filterRuleElement: z.ZodTransform = filterTreeSchema.shape.rules.element;
+assert.equal(typeof filterRuleElement.def.transform, "function");
+const extendedFilterTree = filterTreeSchema.safeExtend({ extra: z.string().optional() });
+assert.equal(
+  extendedFilterTree.parse({
+    combinator: "and",
+    rules: [{ field: "name", operator: "=", value: "Alice" }],
+    extra: "ok",
+  }).extra,
+  "ok",
+);
+const unauthorizedData = errors.base["~orpc"].errorMap.UNAUTHORIZED.data;
+assert.equal(
+  unauthorizedData.shape.tenon.safeParse(
+    exceptions.toPublicError(
+      new exceptions.TenonBusinessException(exceptions.TENON_ERRORS.PASSWORD_REUSED),
+      "packed-error-shape",
+    ),
+  ).success,
+  true,
+);
 
 assert.deepEqual(schemas.roleNameMapSchema.parse({ en: " Editor " }), { en: "Editor" });
 assert.deepEqual(schemas.roleNamePatchSchema.parse({ "zh-CN": null }), { "zh-CN": null });

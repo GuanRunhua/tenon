@@ -55,7 +55,7 @@ it("refuses duplicate semantic submits while the actual Profile write is pending
   form.requestSubmit();
   expect(writes).toBe(1);
   answer.resolve(Response.json({ json: { ...ACCOUNT, name: "Pending draft" } }));
-  await expect.poll(() => document.body.textContent).toContain("Saved");
+  await expect.poll(() => document.body.textContent).toContain("Your profile was saved.");
   expect(writes).toBe(1);
 });
 

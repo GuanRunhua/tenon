@@ -1,7 +1,9 @@
 import { RiCloseLine, RiLayoutColumnLine, RiRestartLine, RiSettings3Line } from "@remixicon/react";
-import { useState } from "react";
+import { use, useState } from "react";
+import type { ComponentProps } from "react";
 import { useTranslation } from "react-i18next";
 
+import { LazyBoundary } from "#/components/feedback/lazy-boundary/lazy-boundary.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Popover, PopoverContent, PopoverTrigger } from "#/components/ui/popover.tsx";
 import {
@@ -19,6 +21,7 @@ import {
   SheetTrigger,
 } from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
+import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
 import { cn } from "#/lib/utils/class-names.util.ts";
 
 import { TABLE_ICON_FEEDBACK_CLASSES } from "../../constants/tenon-table.constants.ts";
@@ -31,7 +34,16 @@ import {
   reorderTableColumns,
 } from "../../utils/table-settings.util.ts";
 import type { ReconciledTableSettings } from "../../utils/table-settings.util.ts";
-import { SettingsColumnList } from "./components/settings-column-list/settings-column-list.tsx";
+import type { SettingsColumnList } from "./components/settings-column-list/settings-column-list.tsx";
+
+const settingsColumnListLoader = createLazyModuleLoader(
+  () => import("./components/settings-column-list/settings-column-list.tsx"),
+);
+
+function LazySettingsColumnList(props: ComponentProps<typeof SettingsColumnList>) {
+  const { SettingsColumnList: ColumnList } = use(settingsColumnListLoader.load());
+  return <ColumnList {...props} />;
+}
 
 type TableSettingsProps = {
   labels: ReturnType<typeof getColumnLabels>;
@@ -59,6 +71,13 @@ export function TableSettings({
 }: TableSettingsProps) {
   const { t } = useTranslation(["common"]);
   const [open, setOpen] = useState(false);
+  const [openEpoch, setOpenEpoch] = useState(0);
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setOpenEpoch((epoch) => epoch + 1);
+    }
+    setOpen(nextOpen);
+  }
   // The primitive still owns the mounted exit of a list the lock retires.
   if (disabled && open) {
     setOpen(false);
@@ -100,19 +119,26 @@ export function TableSettings({
     update({ ...reconcileTableSettings(settings.defaults, null), density: settings.value.density });
     setResets((count) => count + 1);
   }
-  const list = (
-    <SettingsColumnList
-      key={resets}
-      value={settings.value}
-      defaults={settings.defaults}
-      label={label}
-      onChange={update}
-      onReorder={(section, ids) => update(reorderTableColumns(settings.value, section, ids))}
-      onPin={pin}
-      showPins={showPins}
-      announce={announce}
-    />
-  );
+  const list =
+    openEpoch > 0 ? (
+      <LazyBoundary
+        fallback={<div data-table-settings-loading="" className="min-h-24" />}
+        resetKey={openEpoch}
+        onRetry={settingsColumnListLoader.reset}
+      >
+        <LazySettingsColumnList
+          key={resets}
+          value={settings.value}
+          defaults={settings.defaults}
+          label={label}
+          onChange={update}
+          onReorder={(section, ids) => update(reorderTableColumns(settings.value, section, ids))}
+          onPin={pin}
+          showPins={showPins}
+          announce={announce}
+        />
+      </LazyBoundary>
+    ) : null;
   const triggerLabel = t(sheet ? "table.columns.title" : "table.tools.tableSettings");
   const TriggerIcon = sheet ? RiLayoutColumnLine : RiSettings3Line;
   const button = (
@@ -147,7 +173,7 @@ export function TableSettings({
   );
   if (sheet) {
     return (
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
         {trigger}
         <SheetContent
           side="bottom"
@@ -186,7 +212,7 @@ export function TableSettings({
     );
   }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       {trigger}
       <PopoverContent
         align="end"

@@ -88,7 +88,7 @@ function startNodeEntry(entry: string, config: Config, onStderr?: (stderr: strin
 // Source development and the exact production artifact must keep identical process behavior.
 describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
   it("serves health, authenticates against PostgreSQL and drains after real requests", async () => {
-    const runtime = createTestRuntime();
+    const runtime = createTestRuntime({ passwordHasher: "scrypt" });
     const node = startNodeEntry(entry, runtime.config);
     const { request } = node;
     try {
@@ -131,7 +131,7 @@ describe.each(NODE_ENTRIES)("Node entry %s", (entry) => {
   });
 
   it("keeps serving after PostgreSQL closes an idle pooled connection", async () => {
-    const runtime = createTestRuntime();
+    const runtime = createTestRuntime({ passwordHasher: "scrypt" });
     // A unique application name lets the probe terminate only this child's connections.
     const applicationName = `tenon-idle-${crypto.randomUUID()}`;
     const databaseUrl = new URL(runtime.config.DATABASE_URL);

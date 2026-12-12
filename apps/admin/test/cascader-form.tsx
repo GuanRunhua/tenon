@@ -2,7 +2,7 @@ import { useForm } from "@tanstack/react-form";
 import type { FieldValidateFn } from "@tanstack/react-form";
 import { StrictMode, useLayoutEffect, useState } from "react";
 import { I18nextProvider } from "react-i18next";
-import { vi } from "vite-plus/test";
+import { expect, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import type { RenderResult } from "vitest-browser-react";
@@ -343,6 +343,7 @@ function harnessElement(props: Props) {
 export async function mount(props: Props = {}, strict = false) {
   isStrict = strict;
   screen = await render(harnessElement(props));
+  await expect.poll(() => document.querySelector("[data-tenon-form-loading]")).toBeNull();
 }
 // Renders the same form again with new props, as a page does.
 export async function update(props: Props = {}) {

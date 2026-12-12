@@ -19,6 +19,7 @@ import type {
   SearchFilterFields,
   SearchSortKey,
   SearchField,
+  TypedSearchConfig,
 } from "#/common/types/list-query.types.ts";
 
 const RESERVED_KEYS = new Set([
@@ -128,7 +129,7 @@ function getFilterType(valueType: SearchField["valueType"]): FilterField["type"]
 }
 
 // Validate generated keys and normalized kinds against the authoritative capability declaration.
-function hasFilterFields<Fields extends Readonly<Record<string, SearchField>>>(
+function hasFilterFields<Fields extends Readonly<Record<string, SearchField | undefined>>>(
   filters: FilterFields,
   fields: Fields,
 ): filters is SearchFilterFields<Fields> {
@@ -165,7 +166,7 @@ export function createSearchConfig<
     >;
   defaultSort: SearchSortKey<NoInfer<Fields>> | `-${SearchSortKey<NoInfer<Fields>>}`;
   defaultPageSize?: ListPageSize;
-}) {
+}): TypedSearchConfig<Item, Fields> {
   const filters: FilterFields = {};
   const keys = new Set(Object.keys(config.fields));
   const entries = Object.entries(config.fields).filter(
@@ -237,7 +238,7 @@ export function createSearchConfig<
         : { type, ...nullability };
     filters[key] = filter;
   }
-  if (!hasFilterFields(filters, config.fields)) {
+  if (!hasFilterFields<Fields>(filters, config.fields)) {
     throw new Error("Invalid search field metadata");
   }
   const sortSchema = createSortSchema(sort);
