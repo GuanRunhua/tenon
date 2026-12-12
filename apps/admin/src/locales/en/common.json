@@ -205,7 +205,12 @@
     "chinese": "中文",
     "saving": "Saving language…"
   },
+  "demo": {
+    "auditRecords": "This log shows sample operations, not real visitor activity.",
+    "deliveryRecords": "This log shows sample deliveries. The demo doesn’t send email."
+  },
   "errors": {
+    "demoReadOnly": "Changes can’t be saved in this demo.",
     "generic": "Something went wrong. Please try again.",
     "unauthorized": "Your session has ended. Refresh the page to continue.",
     "accountDisabled": "Your account is disabled. Contact your administrator.",
@@ -601,6 +606,8 @@
     "warning": "Warning"
   },
   "settings": {
+    "demoNote": "Demo preferences are stored in this browser, not in the shared account.",
+    "demoApplied": "Preferences applied in this browser",
     "title": "Interface settings",
     "close": "Close settings",
     "note": "Changes are saved automatically to your account.",

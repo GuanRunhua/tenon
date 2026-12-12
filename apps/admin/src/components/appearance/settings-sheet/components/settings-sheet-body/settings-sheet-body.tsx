@@ -23,6 +23,7 @@ import { usePreferenceEditor } from "#/hooks/use-preference-editor.ts";
 import { usePreferences } from "#/hooks/use-preferences.ts";
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
 import { getPreferencesResetPatch } from "#/lib/utils/appearance-patch.util.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 
 import { SETTINGS_SHEET_PRESENTATION } from "../../constants/settings-sheet.constants.ts";
 import { SettingsPanelContext } from "../../hooks/use-settings-panel.ts";
@@ -198,7 +199,7 @@ export function SettingsSheetBody({ isOpen, beforeCloseRef }: SettingsSheetBodyP
       >
         <output className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
           {saveStatus === "settings.saved" && <RiCheckLine aria-hidden="true" className="size-4" />}
-          {t(saveStatus)}
+          {t(saveStatus === "settings.saved" && isDemoMode() ? "settings.demoApplied" : saveStatus)}
         </output>
         {isReloadRequired ? (
           <Button

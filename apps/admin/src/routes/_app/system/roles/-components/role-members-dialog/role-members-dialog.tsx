@@ -19,12 +19,13 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { AddRoleMembersDialog } from "#/routes/_app/system/roles/-components/add-role-members-dialog/add-role-members-dialog.tsx";
 import { RemoveRoleMemberDialog } from "#/routes/_app/system/roles/-components/remove-role-member-dialog/remove-role-member-dialog.tsx";
-import { KEYWORD_MAX_LENGTH } from "@tenon/contracts";
+import { getUserOperationRejection, KEYWORD_MAX_LENGTH } from "@tenon/contracts";
 import type { Role } from "@tenon/contracts";
 import { hasPermission, isAuthorized, PERMISSION } from "@tenon/contracts/permissions";
 import { ROLE_POLICIES } from "@tenon/contracts/policies";
@@ -47,8 +48,9 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
   const isMounted = useRef(false);
   const { me, ability } = getRouteApi("/_app").useRouteContext();
   const actor = { ability, isSuperAdmin: me.isSuperAdmin };
-  const canAddMembers = isAuthorized(actor, ROLE_POLICIES.addMembers.authorization);
-  const canRemoveMembers = isAuthorized(actor, ROLE_POLICIES.removeMember.authorization);
+  const isDemo = isDemoMode();
+  const canAddMembers = isDemo || isAuthorized(actor, ROLE_POLICIES.addMembers.authorization);
+  const canRemoveMembers = isDemo || isAuthorized(actor, ROLE_POLICIES.removeMember.authorization);
   const localize = useLocalizedText();
   const { t } = useTranslation(["role", "user", "common"]);
   const table = useTableSearch(userTableConfig, { syncToUrl: false, scope: { roleId: role.id } });
@@ -150,15 +152,17 @@ function MemberList({ role, returnFocus }: TableDialogProps<{ role: Role }>) {
                   <td className="p-2">{t(`user:status.${user.status}`)}</td>
                   {canRemoveMembers && (
                     <td className="p-2">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        data-row-action-id={user.id}
-                        aria-label={t("role:confirm.removeTitle", { name: user.name })}
-                        onClick={() => void actions.open(RemoveRoleMemberDialog, { role, user })}
-                      >
-                        {t("role:actions.removeMember")}
-                      </Button>
+                      {(!isDemo || getUserOperationRejection(user, me.id, "setRoles") === null) && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          data-row-action-id={user.id}
+                          aria-label={t("role:confirm.removeTitle", { name: user.name })}
+                          onClick={() => void actions.open(RemoveRoleMemberDialog, { role, user })}
+                        >
+                          {t("role:actions.removeMember")}
+                        </Button>
+                      )}
                     </td>
                   )}
                 </tr>

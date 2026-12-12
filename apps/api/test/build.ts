@@ -8,7 +8,20 @@ import { promisify } from "node:util";
 import type { V4ModuleDefinition } from "miniflare";
 
 // Build through the same project-local CLI/config as production, outside the Vitest process.
-export async function buildArtifact(command: "build" | "pack", ...options: string[]) {
+export function buildArtifact(command: "build" | "pack", ...options: string[]) {
+  return runBuild(
+    command,
+    command === "build" ? ["--config", "test/vite.config.ts", ...options] : options,
+  );
+}
+
+// Demo tests exercise the same default configuration and entry that are used for release.
+export function buildDemoWorkerArtifact(directory: string) {
+  return runBuild("build", ["--outDir", directory]);
+}
+
+// Restore the Wrangler redirect after temporary test builds.
+async function runBuild(command: "build" | "pack", options: string[]) {
   const { VITEST: _vitest, ...env } = process.env;
   env.WRANGLER_SEND_METRICS = "false";
   const redirect = new URL("../.wrangler/deploy/config.json", import.meta.url);

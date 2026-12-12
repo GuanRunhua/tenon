@@ -5,7 +5,9 @@ import { SettingsSheet } from "#/components/appearance/settings-sheet/settings-s
 import { ThemeToggle } from "#/components/appearance/theme-toggle/theme-toggle.tsx";
 import { TenonMark } from "#/components/brand/tenon-mark/tenon-mark.tsx";
 import { LanguageSelector } from "#/components/locale/language-selector/language-selector.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import { cn } from "#/lib/utils/class-names.util.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 
 import { AccountMenu } from "./account-menu.tsx";
 import { AppBreadcrumb } from "./app-breadcrumb.tsx";
@@ -49,6 +51,7 @@ export function AppHeader() {
               {t("brand.name")}
             </span>
           </Link>
+          {isDemoMode() && <Badge variant="outline">Demo</Badge>}
         </div>
         {!isMobile && projection.hasHeaderMenu && <HeaderNavigation />}
         {!isMobile &&

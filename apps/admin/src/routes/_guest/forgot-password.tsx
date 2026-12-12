@@ -11,6 +11,7 @@ import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { CardContent, CardDescription, CardHeader } from "#/components/ui/card.tsx";
 import { FieldGroup } from "#/components/ui/field.tsx";
 import { useRequestPasswordReset } from "#/lib/apis/auth/request-password-reset.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getSafeReturnPath } from "#/lib/utils/return-path.util.ts";
 
@@ -54,7 +55,9 @@ function ForgotPasswordPage() {
       <DocumentTitle page={t("forgotPassword.title")} />
       <CardHeader>
         <h1 className="page-heading text-2xl font-semibold">{t("forgotPassword.title")}</h1>
-        <CardDescription>{t("forgotPassword.description")}</CardDescription>
+        <CardDescription>
+          {t(isDemoMode() ? "forgotPassword.demoDescription" : "forgotPassword.description")}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         {/* The API answers the same way whether or not the account exists, and so does this page. */}

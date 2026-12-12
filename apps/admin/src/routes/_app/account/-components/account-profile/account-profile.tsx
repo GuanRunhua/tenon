@@ -9,6 +9,7 @@ import { useTenonFormFeedback } from "#/components/tenon/tenon-form/hooks/use-te
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { TenonValue } from "#/components/tenon/tenon-value/tenon-value.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { useCurrentAccount } from "#/hooks/use-current-account.ts";
 import {
   usePageGuardIsSealed,
@@ -18,6 +19,7 @@ import {
 import { getCachedAccount } from "#/lib/apis/account/me.api.ts";
 import { useUpdateProfile } from "#/lib/apis/account/update-profile.api.ts";
 import type { PageGuardOwner } from "#/lib/types/page-guard.types.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { updateProfileInputSchema } from "@tenon/contracts/schemas";
 
 // The read-only email joins the model for display; only the name is sent.
@@ -128,7 +130,9 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
   return (
     <>
       <h2 className="text-lg font-semibold">{t("sections.profile")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("profile.description")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {t(isDemoMode() ? "profile.demoDescription" : "profile.description")}
+      </p>
       <TenonForm
         form={form}
         layout="vertical"
@@ -177,6 +181,16 @@ export function AccountProfile({ isCompact }: { isCompact: boolean }) {
               </span>
             )}
             <form.Submit disabled={!isDirty}>{t("common:actions.save")}</form.Submit>
+            {isDemoMode() && (
+              <Button
+                type="reset"
+                variant="outline"
+                disabled={!isDirty || isSubmitting || isSealed}
+                focusableWhenDisabled
+              >
+                {t("common:form.overlay.reset")}
+              </Button>
+            )}
           </div>
         </div>
       </TenonForm>

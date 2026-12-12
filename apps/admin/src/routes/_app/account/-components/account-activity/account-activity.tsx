@@ -15,6 +15,7 @@ import {
   refreshSecurityActivity,
   useGetSecurityActivity,
 } from "#/lib/apis/account/get-security-activity.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { getErrorCodeMessageKey } from "#/lib/utils/error-message.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
@@ -86,7 +87,9 @@ export function AccountActivity() {
           <h2 id={headingId} className="text-lg font-semibold">
             {t("sections.activity")}
           </h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("activity.description")}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(isDemoMode() ? "activity.demoDescription" : "activity.description")}
+          </p>
         </div>
         <Button
           type="button"

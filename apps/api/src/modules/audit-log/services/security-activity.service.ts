@@ -9,6 +9,7 @@ export async function listUserSecurityActivity(
   db: DbExecutor,
   userId: string,
   input: ListSecurityActivityInput,
+  isDemo = false,
 ): Promise<ListSecurityActivityOutput> {
   const page = await listAuditLogs(
     db,
@@ -26,6 +27,7 @@ export async function listUserSecurityActivity(
         ],
       },
     }),
+    isDemo,
   );
   return {
     pagination: page.pagination,

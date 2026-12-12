@@ -14,6 +14,7 @@ import {
   TenonForbiddenException,
 } from "@tenon/exceptions";
 
+import { DEMO_READ_PROCEDURES } from "./constants/demo-procedures.constants.ts";
 import type { RequestContext } from "./types/request-context.types.ts";
 
 export const implementer = implement(orpcContract).$context<RequestContext>();
@@ -44,13 +45,16 @@ export const os = implementer
       },
     });
   })
-  .use(({ context, procedure, next }) => {
+  .use(({ context, path, procedure, next }) => {
     const decision = checkAccess(getAccess(procedure), {
       state: context.actor ? getAccountState(context.actor) : null,
       permissions: context.permissions,
       isSuperAdmin: context.actor?.isSuperAdmin ?? false,
     });
     if (decision === ACCESS_ALLOWED) {
+      if (context.config.DEMO_ACTOR_ID && !DEMO_READ_PROCEDURES.has(path.join("."))) {
+        throw new TenonForbiddenException(TENON_ERRORS.FORBIDDEN);
+      }
       return next();
     }
     if (decision === TENON_ERRORS.UNAUTHORIZED.code) {

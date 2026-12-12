@@ -19,6 +19,7 @@ import { useGetSignInOptions } from "#/lib/apis/account/get-sign-in-options.api.
 import { useSendTwoFactorEmail } from "#/lib/apis/auth/send-two-factor-email.api.ts";
 import { useSignInPasskey } from "#/lib/apis/auth/sign-in-passkey.api.ts";
 import { useSignIn } from "#/lib/apis/auth/sign-in.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { getErrorMessage, isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import {
   isPasskeyAutofillSupported,
@@ -61,17 +62,23 @@ const REASON_KEYS = {
   "password-reset": "signIn.passwordReset",
 } as const satisfies Record<(typeof SIGN_IN_REASONS)[number], string>;
 
-// A public demo build names its shared account through these build variables, shown as the empty
-// fields' placeholders; other builds leave the fields blank.
-function readDemoValue(value: unknown) {
+const DEMO_CREDENTIALS = { email: "demo@example.test", password: "demo12345" };
+
+// Outside the public Demo, optional build hints never prefill credentials.
+function readSignInPlaceholder(value: unknown) {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 
 // Keep credential failures local and recover a completed sign-in without sending credentials again.
 function SignInPage() {
   const { t } = useTranslation(["auth", "common"]);
-  const demoEmail = readDemoValue(import.meta.env.VITE_DEMO_SIGN_IN_EMAIL);
-  const demoPassword = readDemoValue(import.meta.env.VITE_DEMO_SIGN_IN_PASSWORD);
+  const isDemo = isDemoMode();
+  const emailPlaceholder = isDemo
+    ? DEMO_CREDENTIALS.email
+    : readSignInPlaceholder(import.meta.env.VITE_DEMO_SIGN_IN_EMAIL);
+  const passwordPlaceholder = isDemo
+    ? DEMO_CREDENTIALS.password
+    : readSignInPlaceholder(import.meta.env.VITE_DEMO_SIGN_IN_PASSWORD);
   const { redirect: returnTo, reason } = Route.useSearch();
   const openNextPage = useOpenNextPage();
   const capability = useGetSignInOptions();
@@ -83,7 +90,7 @@ function SignInPage() {
     };
   }, []);
   const [completedMethod, setCompletedMethod] = useState<"password" | "passkey" | "autofill">();
-  const [isPasskeyAvailable] = useState(isPasskeySupported);
+  const [isPasskeyAvailable] = useState(() => !isDemoMode() && isPasskeySupported());
   // Only a precise pointer focuses the email at once: on touch screens the keyboard would cover the page.
   const [isFinePointer] = useState(() => matchMedia("(pointer: fine)").matches);
   const [challenge, setChallenge] = useState<{
@@ -145,6 +152,9 @@ function SignInPage() {
     void passkeyAutofill.mutateAsync({ autoFill: true }).catch(() => undefined);
   });
   useEffect(() => {
+    if (isDemoMode()) {
+      return;
+    }
     let isActive = true;
     void isPasskeyAutofillSupported().then((isSupported) => {
       if (isSupported && isActive) {
@@ -167,7 +177,7 @@ function SignInPage() {
     }
   }
   const form = useTenonForm({
-    defaultValues: { email: "", password: "" },
+    defaultValues: isDemo ? DEMO_CREDENTIALS : { email: "", password: "" },
     validationLogic: revalidateLogic(),
     validators: { onDynamic: signInFormSchema },
     // A refused or unconfirmed sign-in rejects into this attempt; the page's message presents it
@@ -191,9 +201,10 @@ function SignInPage() {
   });
   const feedback = useTenonFormFeedback(form);
   // Names passkeys only when this browser shows the passkey button.
-  const signInDescription = isPasskeyAvailable
+  const standardDescription = isPasskeyAvailable
     ? "signIn.descriptionWithPasskey"
     : "signIn.description";
+  const signInDescription = isDemo ? "signIn.demoDescription" : standardDescription;
 
   return (
     <>
@@ -248,6 +259,7 @@ function SignInPage() {
             <TenonForm
               form={form}
               size="xl"
+              autoComplete={isDemo ? "off" : undefined}
               layout="vertical"
               disabled={isPending}
               isPresentedFailure={() => true}
@@ -258,9 +270,9 @@ function SignInPage() {
                   type="email"
                   label={t("common:fields.email")}
                   required
-                  autoComplete="username webauthn"
+                  autoComplete={isDemo ? "off" : "username webauthn"}
                   autoFocus={isFinePointer}
-                  placeholder={demoEmail}
+                  placeholder={emailPlaceholder}
                   slotProps={{
                     control: {
                       autoCapitalize: "none",
@@ -276,11 +288,11 @@ function SignInPage() {
                   type="password"
                   label={t("common:fields.password")}
                   required
-                  autoComplete="current-password"
-                  placeholder={demoPassword}
+                  autoComplete={isDemo ? "off" : "current-password"}
+                  placeholder={passwordPlaceholder}
                   labelAction={
                     <div className="flex min-h-5 items-center text-sm pointer-coarse:min-h-11">
-                      {capability.data?.canResetPassword && (
+                      {(isDemo || capability.data?.canResetPassword) && (
                         <Link
                           to="/forgot-password"
                           className="inline-flex items-center font-medium text-tn-brand-solid underline-offset-4 hover:underline pointer-coarse:min-h-11"
@@ -292,12 +304,12 @@ function SignInPage() {
                   }
                   slotProps={{ control: { enterKeyHint: "go" } }}
                 />
-                {capability.data && !capability.data.canResetPassword && (
+                {!isDemo && capability.data && !capability.data.canResetPassword && (
                   <p className="text-sm text-muted-foreground">
                     {t("signIn.contactAdministrator")}
                   </p>
                 )}
-                {capability.isError && getErrorMessage(capability.error, t) && (
+                {!isDemo && capability.isError && getErrorMessage(capability.error, t) && (
                   <ReadErrorAlert
                     error={capability.error}
                     message={

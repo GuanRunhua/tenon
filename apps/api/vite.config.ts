@@ -8,6 +8,8 @@ export default defineConfig({
         const { cloudflare } = await import("@cloudflare/vite-plugin");
         return [cloudflare({ viteEnvironment: { name: "worker" } })];
       }),
+  // Worker diagnostics use constructor names, even when two dependencies export ValidationError.
+  build: { rolldownOptions: { output: { keepNames: true } } },
   test: {
     maxWorkers: Math.max(1, Number(process.env.TENON_TEST_WORKERS) || 4),
     watch: false,
@@ -19,7 +21,7 @@ export default defineConfig({
   },
   // Each target cleans only its own output directory.
   pack: {
-    entry: { node: "src/node.ts" },
+    entry: { node: "src/node.ts", "demo-node": "src/demo-node.ts" },
     platform: "node",
     target: "node26",
     format: "esm",

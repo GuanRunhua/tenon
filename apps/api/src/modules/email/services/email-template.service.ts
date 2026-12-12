@@ -1,8 +1,9 @@
-import { count, eq, max, sql } from "drizzle-orm";
+import { and, count, eq, max, sql } from "drizzle-orm";
 
 import type { Config } from "#/infra/config/schemas/config.schema.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { emailMessages, emailTemplateVersions } from "#/infra/db/schema/email.table.ts";
+import { getDemoFixtureScope } from "#/infra/db/utils/demo-fixture-scope.util.ts";
 import { getOffsetPagination } from "#/infra/list-query/list-query.base.ts";
 import { emailTemplateContentSchema } from "#/modules/email/schemas/email-template-version.schema.ts";
 import { getEmailMessageDisplayStatus } from "#/modules/email/services/email-message-list.service.ts";
@@ -61,6 +62,7 @@ export async function listEmailTemplates(
     db
       .select({ templateKey: emailMessages.templateKey, lastSentAt: max(emailMessages.createdAt) })
       .from(emailMessages)
+      .where(config.DEMO_ACTOR_ID ? getDemoFixtureScope(emailMessages.id) : undefined)
       .groupBy(emailMessages.templateKey),
   ]);
   const items = EMAIL_TEMPLATE_KEYS.map((templateKey) => {
@@ -95,7 +97,11 @@ export async function listEmailTemplates(
 
 // A template's versions newest first, the code's unregistered current version on top, each with
 // all-time send counts by the delivery log's status.
-export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateInput) {
+export async function getEmailTemplate(
+  db: DbExecutor,
+  input: GetEmailTemplateInput,
+  isDemo = false,
+) {
   const templateKey = findTemplateKey(input.templateKey);
   if (templateKey === undefined) {
     throw new TenonNotFoundException(TENON_ERRORS.NOT_FOUND);
@@ -104,7 +110,7 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
   // Grouping by the status evaluates its latest-event lookup once per message; filtered counts
   // would repeat it per count, even from a subquery, which PostgreSQL inlines. The group names the
   // output alias: the expression binds a parameter, so a repeated copy would not match it.
-  const status = getEmailMessageDisplayStatus(emailMessages).as("display_status");
+  const status = getEmailMessageDisplayStatus(emailMessages, isDemo).as("display_status");
   const [stored, groups] = await Promise.all([
     db.query.emailTemplateVersions.findMany({
       columns: { contentHash: true, commitHash: true, createdAt: true },
@@ -119,7 +125,12 @@ export async function getEmailTemplate(db: DbExecutor, input: GetEmailTemplateIn
         lastSentAt: max(emailMessages.createdAt),
       })
       .from(emailMessages)
-      .where(eq(emailMessages.templateKey, templateKey))
+      .where(
+        and(
+          eq(emailMessages.templateKey, templateKey),
+          isDemo ? getDemoFixtureScope(emailMessages.id) : undefined,
+        ),
+      )
       .groupBy(emailMessages.templateContentHash, sql`display_status`),
   ]);
   const counts = new Map<string, typeof NO_SENDS>();

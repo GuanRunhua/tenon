@@ -1,10 +1,48 @@
-# Deployment artifacts
+# Read-only demo release
 
-The API and Admin are separate build targets; until the first production release they deploy and roll back together from the same commit. These files prepare both deployment targets; no environment has been deployed. Docker and Caddy are not installed on the implementation machine, so image builds, Compose startup and Caddy configuration validation remain unverified.
+This branch builds two Workers. It never follows a moving `main` and has no automatic deployment. The [API runtime](../docs/api/runtime.md#public-demo-runtime) owns the read allowlist, fixed visitor and database permissions. The public login values are examples, not operator credentials. Never configure an email provider, mail secrets, callback, super-admin seed or a shared development database on this branch.
 
-Both targets leave `APP_ENV` unset, which means production. Set `EMAIL_PROVIDER=resend`, `RESEND_API_KEY` and `EMAIL_FROM` to enable administrator welcome/password reset emails, self-service recovery and email second-factor delivery; leaving the provider unset keeps them unavailable. The development `log` provider is rejected in production ([API configuration](../docs/api/runtime.md#configuration)).
+## Local checks
+
+Use the [local API setup](../apps/api/README.md) and `ADMIN_PORT=16004`, `API_PROXY_TARGET=http://localhost:16504` in the ignored `apps/admin/.env.local`. Start the checkout's service. The demo login is `http://localhost:16004/sign-in`. Keep `localhost` in both origins. Only a fresh `tenon_demo` database on loopback is eligible for `db:seed:demo`. The seed validates the target and registered template hashes. It never resets a live database.
+
+Before release, create or update the `demo` worktree from a **reviewed main SHA**. Record that SHA and check the new contract and HTTP surface before allowing any new read. A merge, commit, data preparation, remote check, deployment, traffic change and recovery each require separate permission. Use the root [test gates](../docs/coding-standards/testing.md#execution). Then, from the approved clean commit:
+
+```sh
+node --test scripts/release-demo.test.mjs
+pnpm build
+pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
+node scripts/release-demo.mjs fingerprint
+```
+
+Use the package build scripts, not a raw Admin Vite command. Only the Demo Node entry (`dist/node/demo-node.mjs`) and the default Vite Worker build (`src/demo-worker.ts`) are for this branch. The standard entries and test Worker config exist for regression tests. Never publish them. Do not upload `dist` as a whole. `fingerprint` stages the two outputs in a temporary directory, checks the demo entry markers and prints the Git revision, SHA-256 and cleanliness. It never invokes Wrangler. A dirty run is a local diagnostic, **not release evidence**. The API build includes its Worker dry run. Neither dry run proves actual TLS, CPU, routing or account limits.
+
+## Data and infrastructure gate
+
+With cloud authorization, inventory the existing hostname, both Worker names and versions, all routes, alternative origins, bindings, secrets and free-tier capacity. If any are unknown, stop. In the approved project prepare a schema-only branch with no visitor data. Use a **new empty database** called `tenon_demo` inside it. A copied schema without migration history is not an empty database. Never replay migrations on that schema, fake migration history, reset from the source or delete the old database.
+
+Run `pnpm build:packages`, `pnpm --filter api db:migrate`, then `pnpm --filter api email:register` with the authorized direct migration connection and checkout. Seed from a freshly provisioned, isolated **local** instance of that same revision before letting visitors in. The local CLI rejects remote targets. For transfer, use a reviewed, data-only export restricted to the eight seeded tables: `users`, `accounts`, `roles`, `role_permissions`, `user_roles`, `audit_logs`, `email_messages`, `email_events`. No sessions, credentials other than the one public sample hash, rate limits, preferences, verification records, migrations or template versions. Rerun `db:seed:demo` immediately before export to verify the sample values and relationships. Check the table counts and reserved fixture IDs before import. Transfer privately in one transaction to empty tables only. Abort on error. Verify row counts, current templates, the sole public identity and failure of a business write with the restricted runtime role. Confirm the [runtime permissions](../docs/api/runtime.md#demo-database-privileges) across a rate-limit window, including cleanup of expired counters, before attesting `runtimeRoleRestricted`. A rebuild uses another empty target, never an in-place wipe.
+
+Configure a new Hyperdrive against the restricted runtime role with query caching disabled. Do not reuse the old binding. Give the API a newly provisioned `BETTER_AUTH_SECRET` and no other secrets. Admin needs none. Only `https://tenon-demo.itechhub.dev` serves the public deployment. Verify `/api` and `/api/*` route to API before the Admin SPA fallback. Protect staging from public traffic. Verify the actual Worker password hashing cost, latency, free limits and TLS before cutover. Run two independent browser sessions, including signed-out access, sign-in/out isolation, private read checks, local preferences and refusal of edits. Use isolated test infrastructure for probes that could change data.
+
+## Manual cutover
+
+The [release tool](../scripts/release-demo.mjs) checks a reviewed JSON receipt **outside the checkout**. It does not query cloud accounts, provision resources or infer that human approvals exist. Record evidence of each check separately. Booleans below are operator attestations, not live measurements. Missing fields and placeholder IDs block the corresponding stage. No secret values belong in the receipt.
+
+- `mainCommit`, `demoCommit`: full Git IDs; `sha256`: the fingerprint of the exact tested pair of outputs. A rebuild invalidates the receipt if the fingerprint changes.
+- `origin`: `https://tenon-demo.itechhub.dev`; `database`: `tenon_demo`; `apiWorker`, `adminWorker`: distinct, verified names with a `demo` segment; `accountId`, `hyperdriveId`, `previousHyperdriveId`: real, nonzero 32-digit hexadecimal IDs.
+- `apiSecrets`: `["BETTER_AUTH_SECRET"]` (names only); `cacheDisabled`, `mailDisabled`, `freeTier`, `isolatedData`, `runtimeRoleRestricted`, `proceduresReviewed`, `readOnlyVerified`, `routesVerified`: `true` only after verification. `fallback`: `maintenance`.
+- For either upload, `maintenanceActive` and `oldIngressClosed` must also be `true`. For Admin, record the verified API `verifiedApiCommit` and `verifiedApiFingerprint` after the API check below.
+
+1. Run `node scripts/release-demo.mjs check "$RECEIPT"`. The default operation is a local check. A failed check changes no cloud resources.
+2. With explicit cutover authorization, activate maintenance at the edge and close **all** old writable ingress first, including preview, `workers.dev` and other domains. Verify maintenance independently of both Workers. Never use the old public site as fallback. Keep Cloudflare credentials outside the checkout; supply `CLOUDFLARE_API_TOKEN` only to the explicitly approved upload command.
+3. Deploy only the API: `node scripts/release-demo.mjs api "$RECEIPT" --approve-api="$DEMO_SHA"`. Check the deployed version against the receipt, `/api/health`, a signed-out 401, the end-to-end session and privacy gates, and a non-HTML 404 for unknown API paths. Record the actual Worker version. Stop on any discrepancy.
+4. After API verification and separate approval, deploy Admin: `node scripts/release-demo.mjs admin "$RECEIPT" --approve-admin="$DEMO_SHA"`. Verify the sign-in page, SPA deep links, both locales and the same two-visitor checks. Record the Admin version. Only restore public traffic when authorized and all checks pass. Store a redacted record of both Git revisions, the fingerprint, data baseline, bindings, Worker versions, verification and the last compatible read-only release.
+5. On failure keep maintenance active. If an earlier verified read-only combination exists, obtain recovery authorization and restore that **entire** compatible pair and data binding under maintenance. Re-run the same checks. Without a safe combination, stay in maintenance. Never use a blind rollback, the legacy writable deployment or an automatic plan upgrade.
 
 ## VPS images and configuration
+
+The VPS walkthrough below describes the writable **main** branch only. Do not use its super-admin, Compose or mail setup for a Demo. The Docker command on this branch starts `dist/node/demo-node.mjs` and requires the Demo configuration.
 
 Build from the repository root on a machine with Docker. Replace `COMMIT` with the commit used for each image:
 
@@ -45,6 +83,8 @@ After an authorized release, verify the public `/api/health` reports the selecte
 
 ## Cloudflare build validation
 
+The following local build checks apply to both branches. On `demo`, the [manual cutover](#manual-cutover) above is the only release path. The generated Hyperdrive ID is a placeholder, not an approved target.
+
 From the repository root:
 
 ```sh
@@ -60,6 +100,6 @@ Admin is an assets-only Worker with no `main`; its SPA fallback reads the genera
 
 Before deploying either Worker, run `pnpm build:packages`, `pnpm --filter api db:migrate` and `pnpm --filter api email:register`, in that order, from a Git checkout of the release with its development dependencies and a direct release-database connection. Git must be installed there: registration records the checkout's actual `HEAD` and verifies the current template hashes before deployment. A version first registered at runtime keeps its null commit SHA; release registration never overwrites archived versions.
 
-For the API, replace the placeholder Hyperdrive id and explicitly set `BETTER_AUTH_URL`, `APP_VERSION` and `APP_COMMIT` in the release environment's Wrangler bindings (or with deployment-time `--var` values). Provide `BETTER_AUTH_SECRET` as a Worker secret. For Resend delivery, also set the `EMAIL_PROVIDER=resend` and `EMAIL_FROM` bindings, provide `RESEND_API_KEY` as a Worker secret, and optionally set `EMAIL_ASSET_BASE_URL` and, for delivery events, `RESEND_WEBHOOK_SECRET` as a Worker secret. These required release values have no defaults in the checked-in Wrangler configuration; development values live only in the local `.dev.vars` example. A dry run can build without them, but deployed requests will fail configuration validation until they are supplied.
+For a **standard main-branch** release only, replace the placeholder Hyperdrive id and explicitly set `BETTER_AUTH_URL`, `APP_VERSION` and `APP_COMMIT` in the release environment's Wrangler bindings (or with deployment-time `--var` values). Provide `BETTER_AUTH_SECRET` as a Worker secret. For Resend delivery, also set the `EMAIL_PROVIDER=resend` and `EMAIL_FROM` bindings, provide `RESEND_API_KEY` as a Worker secret, and optionally set `EMAIL_ASSET_BASE_URL` and, for delivery events, `RESEND_WEBHOOK_SECRET` as a Worker secret. These required release values have no defaults in the checked-in Wrangler configuration; development values live only in the local `.dev.vars` example. A dry run can build without them, but deployed requests will fail configuration validation until they are supplied.
 
 Hyperdrive authentication-query caching must be disabled. Those environment settings, real deployment, network/TLS behavior and password-hashing CPU measurements remain outside local dry-run validation.

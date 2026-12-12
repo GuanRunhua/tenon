@@ -13,13 +13,13 @@ import { sendTestEmail } from "./services/email-test.service.ts";
 // entry; a test send is audited.
 export const emailRouter = {
   listMessages: os.email.listMessages.handler(({ context, input }) =>
-    listEmailMessages(context.db, input),
+    listEmailMessages(context.db, input, Boolean(context.config.DEMO_ACTOR_ID)),
   ),
   listTemplates: os.email.listTemplates.handler(({ context, input }) =>
     listEmailTemplates(context.db, context.config, input),
   ),
   getTemplate: os.email.getTemplate.handler(({ context, input }) =>
-    getEmailTemplate(context.db, input),
+    getEmailTemplate(context.db, input, Boolean(context.config.DEMO_ACTOR_ID)),
   ),
   getTemplatePreview: os.email.getTemplatePreview.handler(({ context, input }) =>
     getEmailTemplatePreview(context.db, context.config, input),

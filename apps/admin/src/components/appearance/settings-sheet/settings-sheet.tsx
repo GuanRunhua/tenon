@@ -15,6 +15,7 @@ import {
 } from "#/components/ui/sheet.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { createLazyModuleLoader } from "#/lib/factories/lazy-module.factory.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { focusPopupOnMount } from "#/lib/utils/focus-popup-on-mount.util.ts";
 
 import type { SettingsSheetBody } from "./components/settings-sheet-body/settings-sheet-body.tsx";
@@ -103,7 +104,9 @@ export function SettingsSheet() {
             <RiCloseLine aria-hidden="true" className="size-4.5" />
           </SheetClose>
         </div>
-        <SheetDescription className="sr-only">{t("settings.note")}</SheetDescription>
+        <SheetDescription className="sr-only">
+          {t(isDemoMode() ? "settings.demoNote" : "settings.note")}
+        </SheetDescription>
         {openEpoch > 0 && (
           <LazyBoundary
             fallback={<div data-settings-sheet-loading="" className="min-h-0 flex-1" />}

@@ -13,6 +13,7 @@
     "activitySummary": "查看登录与安全操作"
   },
   "profile": {
+    "demoDescription": "可以试着修改姓名。演示环境不会保存更改。",
     "description": "你的姓名会显示在菜单和操作日志中。",
     "emailDescription": "你使用此邮箱登录，无法在这里修改。",
     "lastSignIn": "最后登录时间",
@@ -30,6 +31,9 @@
     "writeUnconfirmed": "未能确认操作结果。请重新加载页面，再到「最近活动」核实后再提交。"
   },
   "devices": {
+    "demoDescription": "这里只展示虚构设备，不显示访客的真实会话。",
+    "sample": "示例",
+    "sampleActivity": "示例活动时间：{{time}}",
     "description": "查看已登录的设备，登出不认识的设备。",
     "thisDevice": "此设备",
     "unknown": "未知设备",
@@ -52,6 +56,7 @@
     "acknowledgedReadError": "已完成登出。请刷新设备查看当前列表。"
   },
   "activity": {
+    "demoDescription": "这里只展示示例安全活动，不显示访客的真实活动。",
     "description": "查看此账号的登录与安全操作。",
     "empty": "暂无安全活动。",
     "loadMore": "加载更多",

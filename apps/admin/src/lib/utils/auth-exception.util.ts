@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { TENON_ERRORS, TenonCommunicationException, TenonRemoteException } from "@tenon/exceptions";
 
+import { DemoReadOnlyError, isDemoMode } from "./demo-mode.util.ts";
 import { fetchBody, isGatewayStatus, toResponse } from "./fetch.util.ts";
 
 const authErrorSchema = z.object({ code: z.string().optional() });
@@ -34,10 +35,24 @@ const AUTH_ERRORS = [
   TENON_ERRORS.CHALLENGE_NOT_FOUND,
 ];
 
+const DEMO_AUTH_REQUESTS = new Set([
+  "GET /api/auth/get-session",
+  "POST /api/auth/sign-in/email",
+  "POST /api/auth/sign-out",
+]);
 // Native Auth answers with JSON or an empty body, success or failure; any other nonempty body is a
 // proxy or CDN page, neither an Auth result nor a server error with a number. Gateway statuses keep
 // their own classification.
 export const fetchAuth: typeof globalThis.fetch = async (input, init) => {
+  if (isDemoMode()) {
+    const request = input instanceof Request ? input : undefined;
+    const origin = globalThis.location?.origin ?? "http://localhost";
+    const url = new URL(input instanceof Request ? input.url : input, origin);
+    const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+    if (url.origin !== origin || !DEMO_AUTH_REQUESTS.has(`${method} ${url.pathname}`)) {
+      throw new DemoReadOnlyError();
+    }
+  }
   const result = await fetchBody(input, init);
   const { response, bytes } = result;
   if (isGatewayStatus(response.status)) {

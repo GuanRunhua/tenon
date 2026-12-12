@@ -12,6 +12,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { useCreateUser } from "#/lib/apis/user/create-user.api.ts";
 import { useSendUserWelcomeEmail } from "#/lib/apis/user/send-user-welcome-email.api.ts";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { CredentialSlip } from "#/routes/_app/system/users/-components/credential-slip/credential-slip.tsx";
 import { InitialPasswordControl } from "#/routes/_app/system/users/-components/initial-password-control/initial-password-control.tsx";
 import { RolePickerControl } from "#/routes/_app/system/users/-components/role-picker-control/role-picker-control.tsx";
@@ -55,10 +56,9 @@ export function CreateUserDialog({
   returnFocus,
 }: CreateUserDialogProps) {
   const { me, ability } = getRouteApi("/_app").useRouteContext();
-  const canAssignRoles = isAuthorized(
-    { ability, isSuperAdmin: me.isSuperAdmin },
-    USER_POLICIES.setRoles.authorization,
-  );
+  const canAssignRoles =
+    isDemoMode() ||
+    isAuthorized({ ability, isSuperAdmin: me.isSuperAdmin }, USER_POLICIES.setRoles.authorization);
   const { t } = useTranslation(["user", "role", "common"]);
   const create = useCreateUser();
   const assign = useSetUserRoles();

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { emailMessageTableConfig } from "#/routes/_app/-instances/email-message-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import type { EmailMessage } from "@tenon/contracts";
@@ -52,7 +53,10 @@ function EmailDeliveryLogPage() {
   }
   return (
     <PageContainer
-      header={{ title: t("page.title"), description: t("page.description") }}
+      header={{
+        title: t("page.title"),
+        description: t(isDemoMode() ? "common:demo.deliveryRecords" : "page.description"),
+      }}
       content={{ fill: true }}
     >
       <EmailMessageTable table={table} actions={actions} onOpen={openMessage} />

@@ -1,5 +1,7 @@
 # Tenon
 
+> **Read-only demo branch.** This is not the writable Admin. Sign in with the prefilled public visitor, try the forms and keep appearance settings in this browser. Business changes and outbound email are blocked. Component demos still use local examples. The feature list below describes the upstream product.
+
 **A typed, contract-first admin foundation for single-organization back offices.** Sign-in, accounts, users, roles, permissions and an audit trail come built in, so a team starts on its own business modules from day one.
 
 The React admin and the API share one typed oRPC contract, so a change starts in one place and the compiler finds every consumer. The same API runs on Node and on Cloudflare Workers.
@@ -72,30 +74,14 @@ Admin and API never import each other; both depend only on the public exports of
 
 ## Getting started
 
-You need the Node version in `.node-version`, the pnpm version in `package.json` and PostgreSQL 18.
+Use the pinned Node and pnpm versions, then `pnpm install --frozen-lockfile`. Follow the [Demo API setup](apps/api/README.md) with an **empty, dedicated** local `tenon_demo` database. Never point it at an existing application database or run the super-administrator seed. Use these values in the ignored `apps/admin/.env.local` for the example API configuration:
 
-1. Create a dedicated application database, then install and copy the environment file:
+```dotenv
+ADMIN_PORT=16004
+API_PROXY_TARGET=http://localhost:16504
+```
 
-   ```sh
-   pnpm install
-   cp apps/api/.env.example apps/api/.env.local
-   ```
-
-2. In `apps/api/.env.local`, set the database URL, a random authentication secret and the first super administrator's `SUPER_ADMIN_*` values. The initial `SUPER_ADMIN_PASSWORD` must be 8 to 128 characters; the account replaces it at its first sign-in.
-3. Build the shared packages, migrate, seed and start:
-
-   ```sh
-   pnpm build:packages
-   pnpm --filter api db:migrate
-   pnpm --filter api db:seed
-   pnpm dev
-   ```
-
-4. Open `http://localhost:16000` and sign in as the super administrator.
-
-Admin listens on port 16000 and proxies `/api` to the API on port 16500. `/api/health` returns the configured version and commit.
-
-Both shared packages export built ESM and declarations from `dist`. `pnpm dev` uses Turbo watch to build them before either app starts and rebuild them in dependency order after changes. It restarts affected app servers after their dependencies finish. Changes to an app's own source use Vite HMR or Node's existing watcher without a second Turbo restart.
+Start `pnpm dev` through the checkout's service manager. Open `http://localhost:16004/sign-in`. The public credentials are both the initial values and the placeholders. Sign out ends only your own session.
 
 ## Checks and builds
 
@@ -106,19 +92,19 @@ pnpm check
 pnpm build
 ```
 
-Checks first build the shared packages and run `pnpm check:packages`, which consumes their packed artifacts outside the workspace. They also cover formatting, lint, all workspace types, real PostgreSQL integration, and the Vite+ Worker modules in Miniflare. Admin builds to `apps/admin/dist/client/index.html`; API builds Node ESM to `apps/api/dist/node/node.mjs` and Worker modules plus a Wrangler output config to `apps/api/dist/worker/`, then dry-runs that output config. Node development continues to execute TypeScript directly, while production runs the built ESM with source maps. Tests and builds require no deployed Cloudflare environment.
+Checks first build the shared packages and run `pnpm check:packages`, which consumes their packed artifacts outside the workspace. They also cover formatting, lint, all workspace types, real PostgreSQL integration, and the Vite+ Worker modules in Miniflare. Admin builds to `apps/admin/dist/client/index.html`; API builds Node ESM to `apps/api/dist/node/demo-node.mjs` and Worker modules plus a Wrangler output config to `apps/api/dist/worker/`, then dry-runs that output config. Node development continues to execute TypeScript directly, while production runs the built ESM with source maps. Tests and builds require no deployed Cloudflare environment.
 
-Before running a direct workspace command such as `pnpm --filter api db:seed`, `pnpm --filter admin typecheck` or a single Vitest file, run `pnpm build:packages` after installing or changing a shared package. Root `check`, `test`, `build` and `dev` arrange the required package builds automatically.
+Before running a direct workspace command such as `pnpm --filter api db:seed:demo`, `pnpm --filter admin typecheck` or a single Vitest file, run `pnpm build:packages` after installing or changing a shared package. Root `check`, `test`, `build` and `dev` arrange the required package builds automatically.
 
-Vite+ is project-local; no global CLI is required. `pnpm exec vp check` runs formatting and type-aware lint only. Root `pnpm check` also runs workspace `tsc`, all tests and packed-consumer checks. For built-in commands, target a workspace: `pnpm --filter admin exec vp build`, `pnpm --filter api exec vp pack`, or `pnpm exec vp test run` for all four test projects after `pnpm build:packages`. Follow [test execution](docs/coding-standards/testing.md#execution): use selected test files while fixing code, then root `pnpm check` once for final validation; it already includes the full suite. `vp run <name>` runs a project script; `vp dev`, `vp test`, `vp build` and `vp pack` invoke built-in tools. The complete development flow stays on root `pnpm dev` through the checkout's service manager.
+Vite+ is project-local; no global CLI is required. `pnpm exec vp check` runs formatting and type-aware lint only. Root `pnpm check` also runs workspace `tsc`, all tests and packed-consumer checks. For built-in commands, target a workspace: `pnpm --filter admin build`, `pnpm --filter api exec vp pack`, or `pnpm exec vp test run` for all four test projects after `pnpm build:packages`. Follow [test execution](docs/coding-standards/testing.md#execution): use selected test files while fixing code, then root `pnpm check` once for final validation; it already includes the full suite. `vp run <name>` runs a project script; `vp dev`, `vp test`, `vp build` and `vp pack` invoke built-in tools. The complete development flow stays on root `pnpm dev` through the checkout's service manager.
 
 ## Deployment
 
-[deploy/README.md](deploy/README.md) prepares two targets: a VPS with Docker images, Compose and Caddy, and Cloudflare, with the API on Workers and the Admin as static assets. It also lists what has and has not been verified.
+Follow the [manual Demo release gates](deploy/README.md). A local build does not publish anything. Keep Demo-only changes out of `main`.
 
 ## Project status
 
-The first phase is complete: sign-in and account security, users, roles and permissions, the operation log and email delivery. No production environment has been deployed yet. Multi-tenancy, hard deletion and content management are out of scope.
+The first phase is complete: sign-in and account security, users, roles and permissions, the operation log and email delivery. Multi-tenancy, hard deletion and content management are out of scope.
 
 ## Documentation
 

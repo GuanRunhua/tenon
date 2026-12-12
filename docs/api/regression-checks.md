@@ -10,6 +10,10 @@ Export `DATABASE_URL` in the calling shell before running `pnpm check` at the ro
 
 [Global setup](../../apps/api/test/global-setup.ts) owns the shared temporary database's lifecycle; the role must be able to create and drop databases. [test/database.ts](../../apps/api/test/database.ts) creates, migrates and drops each temporary database, including after a failed creation. Close the test clients before calling `drop()`. Ordinary `DROP DATABASE` lets PostgreSQL handle background workers without requiring the test role to signal them. A leaked connection that prevents cleanup fails the test. Each test creates unique fixtures and asserts only its own rows; a test file that depends on table-wide state, such as the seed tests, creates its own database on the same server instead. Use the [real test runtime](../../apps/api/test/runtime.ts) to call `app.fetch` and a typed oRPC client through the real HTTP/auth path. The successful session flow creates a user through Better Auth's server API, signs in over HTTP, then calls `account.me` with the returned session.
 
+## Public Demo
+
+[Demo Node tests](../../apps/api/src/demo-node.test.ts) exercise the shared Hono app with PostgreSQL and check that the public Node process refuses invalid configuration. Preserve the classified procedure inventory and direct refusals, including self-service writes that the normal permission policy would allow. Observe separate live cookies across logout and relogin. Check legacy and non-active sessions, audit and template queries with non-demo rows, and both the initial and repeated seed. [Demo Worker tests](../../apps/api/src/demo-worker.test.ts) use the default Vite+ Worker bundle and verify both valid and missing bindings. The existing Node and Worker suites still exercise the standard runtime separately.
+
 ## Request idempotency
 
 [ADR 0004](../adr/0004-request-idempotency.md) owns the decision and accepted limits; [API rules](writes.md#request-idempotency) own implementation. Preserve these checks through the real RPC/PostgreSQL path, plus the focused claim utility tests:

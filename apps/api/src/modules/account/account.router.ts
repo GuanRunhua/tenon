@@ -2,6 +2,7 @@ import { os } from "#/infra/orpc/orpc.base.ts";
 import { listUserSecurityActivity } from "#/modules/audit-log/services/security-activity.service.ts";
 import { createAuditRequest } from "#/modules/audit-log/utils/audit-request.util.ts";
 
+import { DEMO_DEVICES } from "./constants/demo-devices.constants.ts";
 import {
   completePasswordSetup,
   getCurrentAccount,
@@ -46,10 +47,17 @@ export const accountRouter = {
     updateProfile(context.db, context.actor, context.sessionId, createAuditRequest(context), input),
   ),
   listSecurityActivity: os.account.listSecurityActivity.handler(({ context, input }) =>
-    listUserSecurityActivity(context.db, createAuditRequest(context).actorId, input),
+    listUserSecurityActivity(
+      context.db,
+      createAuditRequest(context).actorId,
+      input,
+      Boolean(context.config.DEMO_ACTOR_ID),
+    ),
   ),
   listSessions: os.account.listSessions.handler(({ context }) =>
-    listAccountSessions(context.db, context.actor, context.sessionId),
+    context.config.DEMO_ACTOR_ID
+      ? DEMO_DEVICES
+      : listAccountSessions(context.db, context.actor, context.sessionId),
   ),
   revokeSession: os.account.revokeSession.handler(({ context, input }) =>
     revokeAccountSession(
@@ -69,7 +77,7 @@ export const accountRouter = {
     ),
   ),
   listPasskeys: os.account.listPasskeys.handler(({ context }) =>
-    listAccountPasskeys(context.db, context.actor),
+    context.config.DEMO_ACTOR_ID ? { items: [] } : listAccountPasskeys(context.db, context.actor),
   ),
   renamePasskey: os.account.renamePasskey.handler(({ context, input }) =>
     renameAccountPasskey(context.db, context.actor, context.sessionId, input, context.idempotency),

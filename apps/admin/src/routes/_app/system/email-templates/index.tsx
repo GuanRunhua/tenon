@@ -3,11 +3,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
+import { CAN_MODE } from "#/components/layout/can/constants/can-mode.constants.ts";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { Tooltip, TooltipContent, TooltipTrigger } from "#/components/ui/tooltip.tsx";
 import { useGetEmailTemplateList } from "#/lib/apis/email/get-email-template-list.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { emailTemplateTableConfig } from "#/routes/_app/-instances/email-template-table-config.instance.ts";
 import type { EmailProviderKind } from "@tenon/contracts";
@@ -36,7 +38,11 @@ function EmailTemplatesPage() {
         title: t("templatePages.title"),
         description: t("templatePages.description"),
         actions: (
-          <Can authorization={EMAIL_POLICIES.sendTestEmail.authorization}>
+          <Can
+            authorization={EMAIL_POLICIES.sendTestEmail.authorization}
+            condition={isDemoMode()}
+            mode={CAN_MODE.OR}
+          >
             <SendTestEmailButton provider={provider} />
           </Can>
         ),
@@ -51,19 +57,20 @@ function EmailTemplatesPage() {
 // Disabled until the list names a provider; without one, its hint names the missing setting.
 function SendTestEmailButton({ provider }: { provider: EmailProviderKind | undefined }) {
   const { t } = useTranslation(["email"]);
+  const canOpen = Boolean(provider) || isDemoMode();
   const button = (
     <Button
       type="button"
       className="h-10"
-      disabled={!provider}
+      disabled={!canOpen}
       focusableWhenDisabled
-      onClick={() => provider && void openTestEmailDialog({ provider })}
+      onClick={() => canOpen && void openTestEmailDialog({ provider: provider ?? null })}
     >
       <RiSendPlaneLine aria-hidden="true" />
       {t("templatePages.sendTest")}
     </Button>
   );
-  if (provider !== null) {
+  if (provider !== null || canOpen) {
     return button;
   }
   return (

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { DEMO_ACTOR_ID } from "#/infra/auth/constants/demo-identity.constants.ts";
+
 const commonConfigSchema = z.object({
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   BETTER_AUTH_SECRET: z.string().min(32),
@@ -51,7 +53,23 @@ export const configSchema = z.preprocess(
     })),
 );
 
-export type Config = z.infer<typeof configSchema>;
+const absentEmailSetting = z.literal("").optional();
+
+export const demoConfigSchema = configSchema.and(
+  z
+    .object({
+      DEMO_ACTOR_ID: z.literal(DEMO_ACTOR_ID),
+      EMAIL_PROVIDER: absentEmailSetting,
+      RESEND_API_KEY: absentEmailSetting,
+      EMAIL_FROM: absentEmailSetting,
+      RESEND_WEBHOOK_SECRET: absentEmailSetting,
+    })
+    .transform(({ DEMO_ACTOR_ID }) => ({ DEMO_ACTOR_ID })),
+);
+
+export type Config = z.infer<typeof configSchema> & {
+  DEMO_ACTOR_ID?: typeof DEMO_ACTOR_ID;
+};
 
 function emptyToUndefined(value: unknown) {
   return value === "" ? undefined : value;

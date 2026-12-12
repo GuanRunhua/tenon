@@ -15,7 +15,9 @@ import {
 } from "./services/user.service.ts";
 
 export const userRouter = {
-  list: os.user.list.handler(({ context, input }) => listUsers(context.db, input)),
+  list: os.user.list.handler(({ context, input }) =>
+    listUsers(context.db, input, Boolean(context.config.DEMO_ACTOR_ID)),
+  ),
   create: os.user.create.handler(({ context, input }) =>
     createUser(context.db, context.auth, createAuditRequest(context), input),
   ),

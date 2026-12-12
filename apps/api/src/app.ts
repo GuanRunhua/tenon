@@ -90,6 +90,9 @@ app.use("*", async (context, next) => {
   });
   // Responses created by protocol adapters replace Hono headers, so attach the ID after dispatch.
   context.header("x-request-id", requestId);
+  if (config.DEMO_ACTOR_ID) {
+    context.header("Cache-Control", "private, no-store");
+  }
 });
 
 // Hono skips onError for non-Error throws; normalize them inside the request-context boundary.
@@ -117,6 +120,28 @@ app.use(
       ),
   }),
 );
+
+// Admit only the native endpoints that can operate on a visitor's own session.
+const DEMO_HTTP_ROUTES = new Set([
+  "GET /api/health",
+  "GET /api/auth/get-session",
+  "POST /api/auth/sign-in/email",
+  "POST /api/auth/sign-out",
+]);
+
+app.use("*", async (context, next) => {
+  if (context.env.config.DEMO_ACTOR_ID) {
+    const { pathname } = new URL(context.req.url);
+    const method = context.req.method;
+    if (
+      !DEMO_HTTP_ROUTES.has(`${method} ${pathname}`) &&
+      !(method === "POST" && pathname.startsWith("/api/rpc/"))
+    ) {
+      return context.notFound();
+    }
+  }
+  await next();
+});
 
 app.all("/api/auth/admin/*", (context) =>
   context.json(

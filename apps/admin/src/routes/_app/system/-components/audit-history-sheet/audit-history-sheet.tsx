@@ -24,6 +24,7 @@ import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useGetAuditLogList } from "#/lib/apis/audit-log/get-audit-log-list.api.ts";
 import { STATUS_ICONS } from "#/lib/constants/status-icon.constants.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import {
   AUDIT_ACTION_OPTIONS,
@@ -126,6 +127,9 @@ export const AuditHistorySheet = NiceModal.create(
             </SheetClose>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+            {isDemoMode() && (
+              <p className="text-sm text-muted-foreground">{t("common:demo.auditRecords")}</p>
+            )}
             {pausedMessage && <p className="text-sm text-muted-foreground">{pausedMessage}</p>}
             {query.isPending && !query.isPaused && <Loading className="py-6" />}
             {query.isError && !query.isPaused && (

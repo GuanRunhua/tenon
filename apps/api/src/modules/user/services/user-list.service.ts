@@ -3,6 +3,7 @@ import { and, isNull, sql } from "drizzle-orm";
 import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
+import { getDemoFixtureScope } from "#/infra/db/utils/demo-fixture-scope.util.ts";
 import { createListQuery } from "#/infra/list-query/list-query.base.ts";
 import { selectsFilterValue } from "#/infra/list-query/utils/selects-filter-value.util.ts";
 import {
@@ -55,13 +56,14 @@ function projectUser(row: Pick<typeof users.$inferSelect, keyof typeof USER_COLU
 }
 
 // Every count, retry, row and existence query shares the same module-owned scope and expression.
-export async function listUsers(db: DbExecutor, input: ListUsersInput) {
+export async function listUsers(db: DbExecutor, input: ListUsersInput, isDemo = false) {
   const isDeletedIncluded =
     input.roleId === undefined && selectsFilterValue(input.filter, "status", USER_STATUS.DELETED);
   // Members always exclude deleted users, even when an explicit status condition selects them.
   function getUserScope(table: typeof users) {
     return and(
       isDeletedIncluded ? undefined : isNull(table.deletedAt),
+      isDemo ? getDemoFixtureScope(table.id) : undefined,
       getUserRoleScope(table, input.roleId),
     );
   }

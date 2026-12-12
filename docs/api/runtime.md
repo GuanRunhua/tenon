@@ -25,9 +25,9 @@ Bindings of the [errors](../coding-standards/general.md#errors) and [logging](..
 
 ## Entries
 
-The [Node entry](../../apps/api/src/node.ts) creates its pool, database and auth context once. The [Worker entry](../../apps/api/src/worker.ts) creates request dependencies using Hyperdrive; `waitUntil` waits for that request's background email callbacks before closing its database client. Both call the same [Hono app](../../apps/api/src/app.ts); generation tools and tests initialize their own contexts through the same configuration boundary.
+The [Node runtime factory](../../apps/api/src/runtime/factories/node.factory.ts) creates its pool, database and auth context once. The [Worker runtime factory](../../apps/api/src/runtime/factories/worker.factory.ts) creates request dependencies using Hyperdrive; `waitUntil` waits for that request's background email callbacks before closing its database client. Both call the same [Hono app](../../apps/api/src/app.ts); generation tools and tests initialize their own contexts through the same configuration boundary.
 
-The development and start scripts read `apps/api/.env.local`. Development runs `src/node.ts` with native Node watch; `pnpm --filter api start` runs `dist/node/node.mjs` with source maps after `pnpm --filter api build:node`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. In development, a [read-only migration check](database-workflow.md#development-readiness) runs before auth initialization and listening, including watch restarts. Pending migrations or a check failure close the pool and exit with status 1; no migration is applied. Production/test startup and Workers are unchanged. Stop with SIGINT or SIGTERM to drain HTTP requests, wait up to 30 seconds for the process's background email callbacks, and close the database pool; a second signal joins the running shutdown.
+The development and start scripts read `apps/api/.env.local`. Development runs `src/demo-node.ts` with native Node watch. `pnpm --filter api start` runs `dist/node/demo-node.mjs` with source maps after `pnpm --filter api build:node`. `PORT` defaults to 3000; `/api/health` reports `APP_VERSION` and `APP_COMMIT`. In development, a [read-only migration check](database-workflow.md#development-readiness) runs before auth initialization and listening, including watch restarts. Pending migrations or a check failure close the pool and exit with status 1; no migration is applied. Production/test startup and Workers are unchanged. Stop with SIGINT or SIGTERM to drain HTTP requests, wait up to 30 seconds for the process's background email callbacks, and close the database pool; a second signal joins the running shutdown.
 
 The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command that creates the first super administrator ([database workflow](database-workflow.md#commands)). It also reads `apps/api/.env.local` and takes the API configuration plus `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD` and optional `SUPER_ADMIN_NAME`, which defaults to `Super Admin`.
 
@@ -35,7 +35,7 @@ The [seed entry](../../apps/api/src/seed-super-admin.ts) is a Node-only command 
 
 [The configuration schema](../../apps/api/src/infra/config/schemas/config.schema.ts) validates the PostgreSQL URL, HTTP(S) public origin, authentication secret of at least 32 characters, trusted IP header, version and commit. Log level defaults to `info`. Workers obtain the database URL from the Hyperdrive binding.
 
-`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. `EMAIL_PROVIDER` selects `log` or `resend`. `log` writes message text, reset links and second-factor codes included, so validation rejects it when `APP_ENV` is `production` or unset. `resend` requires `RESEND_API_KEY` and `EMAIL_FROM`; a display-name sender such as `Tenon <no-reply@example.com>` is supported. Workers receive the API key as a secret binding. `RESEND_WEBHOOK_SECRET` is optional and read only with `resend`: it is the signing secret of the Resend webhook that reports delivery events, and Workers receive it as a secret binding too. Without it the webhook route answers 404 and the email delivery log shows only send status. With `EMAIL_PROVIDER` unset there is no provider: administrator welcome/reset emails, self-service password reset and email second-factor codes are unavailable; `account.getSignInOptions` reports `canResetPassword` and `canUseEmailCode`.
+`APP_ENV` names the environment, `development`, `test` or `production`, and defaults to `production`. In the standard test runtime, `EMAIL_PROVIDER` selects `log` or `resend`. `log` writes message text, reset links and second-factor codes included, so validation rejects it when `APP_ENV` is `production` or unset. `resend` requires `RESEND_API_KEY` and `EMAIL_FROM`; a display-name sender such as `Tenon <no-reply@example.com>` is supported. Workers receive the API key as a secret binding. `RESEND_WEBHOOK_SECRET` is optional and read only with `resend`: it is the signing secret of the Resend webhook that reports delivery events, and Workers receive it as a secret binding too. Without it the webhook route answers 404 and the email delivery log shows only send status. With `EMAIL_PROVIDER` unset there is no provider: administrator welcome/reset emails, self-service password reset and email second-factor codes are unavailable; `account.getSignInOptions` reports `canResetPassword` and `canUseEmailCode`.
 
 Keep `RESEND_DEBUG` unset, because enabling it makes the Resend SDK print raw provider errors to the console outside Tenon logging.
 
@@ -47,11 +47,42 @@ A new setting also goes in `dev.passThroughEnv` in the root [turbo.json](../../t
 
 ## Development authentication cookies
 
-Cookies are shared by hostname and path, even when localhost ports differ. In `APP_ENV=development`, `createAuth` uses the Better Auth cookie prefix `tenon-dev-<public origin port>`, derived from `BETTER_AUTH_URL`; a missing or canonical default port (HTTP 80 / HTTPS 443) uses `tenon-dev-default`. HTTPS keeps Better Auth's `__Secure-` prefix and Secure attribute. Each checkout's Admin origin therefore has its own authentication cookies, so another checkout signing in or out cannot replace its session. The same origin still shares its session across tabs.
+Cookies are shared by hostname and path, even when localhost ports differ. For the standard runtime in `APP_ENV=development`, `createAuth` uses the Better Auth cookie prefix `tenon-dev-<public origin port>`, derived from `BETTER_AUTH_URL`; a missing or canonical default port (HTTP 80 / HTTPS 443) uses `tenon-dev-default`. HTTPS keeps Better Auth's `__Secure-` prefix and Secure attribute. Each checkout's Admin origin therefore has its own authentication cookies, so another checkout signing in or out cannot replace its session. The same origin still shares its session across tabs.
 
-`test` and `production` keep Better Auth's default cookie names. Enabling the development prefix requires a fresh sign-in once; legacy cookies are not read or cleared. No environment setting or database migration is needed.
+The standard runtime in `test` and `production` keeps Better Auth's default cookie names. The Demo always uses `tenon-demo-<public origin port>` and rejects sessions issued by the standard runtime. Enabling the development prefix requires a fresh sign-in once; legacy cookies are not read or cleared. No environment setting or database migration is needed.
+
+## Public Demo runtime
+
+The [Demo Node entry](../../apps/api/src/demo-node.ts) and [Demo Worker entry](../../apps/api/src/demo-worker.ts) always require `DEMO_ACTOR_ID=de000000-0000-4000-8000-000000000001` and a dedicated `BETTER_AUTH_SECRET`. The Worker takes its database URL only from `HYPERDRIVE`. Missing configuration never selects the standard runtime. Demo Node binds to `localhost` in development. The standard Node and Worker entries exist for upstream regressions. Do not route public traffic to them.
+
+The Demo rejects nonempty `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY` and `RESEND_WEBHOOK_SECRET`. There is no sender, webhook reader or native security-audit recorder. The Demo permits `GET /api/health`, `GET /api/auth/get-session`, `POST /api/auth/sign-in/email`, `POST /api/auth/sign-out` and `POST /api/rpc/*`. It rejects all other native auth paths and methods before Better Auth. Health exposes version and commit only. Demo responses carry `Cache-Control: private, no-store`.
+
+Better Auth verifies a password before the session-creation hook checks the designated active ordinary identity. Fresh session lookup or sign-out checks the signed Demo cookie, its session type and the same identity before renewal or deletion. Public login does not write `users.last_sign_in_at`, audit records or visitor IP and user agent fields on the session. Two visitors use separate session rows. Sign-out deletes only the row referred to by its cookie.
+
+The [Demo RPC allowlist](../../apps/api/src/infra/orpc/constants/demo-procedures.constants.ts) narrows access after the normal lifecycle and permission checks and before the idempotency and service layers. It does not grant permissions. Account devices are fixed display data. User, role, audit and delivery queries use the reserved sample UUID scope, including row filtering, cursor checks and delivery counts. Previews use registered templates with synthetic values.
+
+### Demo database privileges
+
+Use a dedicated synthetic database and separate migration and runtime roles. Grant the runtime role `CONNECT`, `USAGE` on the application schema and `SELECT` on `users`, `accounts`, `sessions`, `rate_limits`, `user_preferences`, `two_factors`, `roles`, `role_permissions`, `user_roles`, `audit_logs`, `email_template_versions`, `email_messages` and `email_events`. Permit `INSERT`, `UPDATE` and `DELETE` only on `sessions` and `rate_limits`. Better Auth deletes expired counters when a request starts a new rate-limit window. Do not grant other application writes, schema creation, table ownership or migration-role membership. Before deployment, use the actual runtime credentials on the isolated database to verify sign-in, session expiry, sign-out and another request after the rate-limit window expires. Check that cleanup succeeds and business tables remain read-only.
+
+`db:seed:demo` only prepares a local `tenon_demo` after migrations and `email:register`. It requires a loopback connection without URL options and refuses unexpected data. It inserts synthetic users, one credential, roles and memberships, audit history, and mail delivery samples in one transaction. Repeating the command checks the complete rows and links in all eight tables and verifies the salted password. It leaves valid fixtures, visitor sessions and rate limits intact. A changed recipient with the original ID and row count still causes a nonzero exit without an overwrite. Sample devices are not database sessions. To rebuild the data, use a new empty target.
+
+### Demo verification contract
+
+Use these checks after each reviewed integration from `main`. The [release gates](../../deploy/README.md#local-checks) bind the results to both Worker outputs.
+
+| Operation | Expected result | Failure case |
+| --- | --- | --- |
+| `pnpm --filter api db:seed:demo` | Populate an empty, migrated local database with registered templates. A second run validates it without writing. | Reject a remote URL, a different database, missing templates or altered rows. |
+| `POST /api/auth/sign-in/email` with the prefilled `email` and `password` | A new session for the active demo actor. Clearing a field reveals its example and triggers required validation on submission. | Other identities receive 401. Missing required configuration prevents Node startup and produces a private 500 on the Worker. |
+| `POST /api/rpc/account/me` with a valid demo session | Ordinary identity and read grants. A second visitor cannot see the first visitor's device or preferences. | A signed-in attempt to call `account.updateProfile` returns 403 before any idempotency or profile write. Unlisted native routes return 404. |
+| `node scripts/release-demo.mjs fingerprint` | A local digest that excludes the Worker preview file `.dev.vars`. | Unexpected hidden files or symbolic links in staged assets abort the check. A dirty build cannot pass the release preflight. |
+
+Keep the [Node and Worker assertions](regression-checks.md#public-demo) and run `node --test scripts/release-demo.test.mjs` for packaging. Treating all POST requests as writes would also block `account.me`. Classify each RPC by its resolved path and test that every registered operation has a decision.
 
 ## HTTP surface
+
+The following routes describe the standard runtime. The public Demo uses the smaller allowlist above.
 
 | HTTP surface | Required behavior |
 | --- | --- |

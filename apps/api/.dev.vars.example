@@ -1,15 +1,15 @@
 # Generate: node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
 BETTER_AUTH_SECRET=
-BETTER_AUTH_URL=http://localhost:16000
+BETTER_AUTH_URL=http://localhost:16004
 APP_VERSION=0.0.0
 APP_COMMIT=development
-# Defaults to production when unset; the log email provider is rejected there.
+DEMO_ACTOR_ID=de000000-0000-4000-8000-000000000001
+# Defaults to production when unset.
 APP_ENV=development
-EMAIL_PROVIDER=log
-# Use a Worker secret for RESEND_API_KEY in a real deployment.
+EMAIL_PROVIDER=
+# Demo rejects credentials and provider configuration for email.
 RESEND_API_KEY=
 EMAIL_FROM=
-# Optional signing secret of the Resend delivery webhook; a Worker secret in a real deployment.
 RESEND_WEBHOOK_SECRET=
 # Defaults to the BETTER_AUTH_URL origin.
 EMAIL_ASSET_BASE_URL=

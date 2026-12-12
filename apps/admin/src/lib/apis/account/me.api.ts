@@ -10,8 +10,10 @@ import { clearEmailTemplateCache } from "#/lib/apis/email/get-email-template.api
 import { clearRoleListCache } from "#/lib/apis/role/get-role-list.api.ts";
 import { clearUserListCache } from "#/lib/apis/user/get-user-list.api.ts";
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
-import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
 import { orpcQuery } from "#/lib/instances/orpc.instance.ts";
+import type { orpcClient } from "#/lib/instances/orpc.instance.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
+import { readDemoPreferences } from "#/lib/utils/demo-preferences.util.ts";
 import { startPageLoad } from "#/lib/utils/page-load.util.ts";
 import { clearTabsCache } from "#/lib/utils/tabs-storage.util.ts";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
@@ -27,8 +29,20 @@ export { getCachedAccount } from "./utils/cached-account.util.ts";
 type Account = Awaited<ReturnType<typeof orpcClient.account.me>>;
 
 // The signed-in layout observes this Query, so invalidation and focus reads refresh it.
+const accountQuery = orpcQuery.account.me.queryOptions();
 export const meQueryOptions = queryOptions({
-  ...orpcQuery.account.me.queryOptions(),
+  ...accountQuery,
+  queryFn: async (context) => {
+    const account = await accountQuery.queryFn(context);
+    const local = isDemoMode() ? readDemoPreferences() : undefined;
+    return local
+      ? {
+          ...account,
+          locale: local.locale ?? account.locale,
+          preferences: local.preferences ?? account.preferences,
+        }
+      : account;
+  },
   // The guest layout has no observer; retain the session snapshot until explicit auth removal.
   gcTime: Infinity,
 });

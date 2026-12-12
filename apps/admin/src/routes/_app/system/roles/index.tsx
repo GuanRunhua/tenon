@@ -3,12 +3,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
+import { CAN_MODE } from "#/components/layout/can/constants/can-mode.constants.ts";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
 import { Button } from "#/components/ui/button.tsx";
 import { useRestoreRole } from "#/lib/apis/role/restore-role.api.ts";
 import { useUndoDeleteRole } from "#/lib/apis/role/undo-delete-role.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { roleTableConfig } from "#/routes/_app/-instances/role-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
@@ -81,7 +83,11 @@ function RolesPage() {
         title: t("page.title"),
         description: t("page.description"),
         actions: (
-          <Can authorization={ROLE_POLICIES.create.authorization}>
+          <Can
+            authorization={ROLE_POLICIES.create.authorization}
+            condition={isDemoMode()}
+            mode={CAN_MODE.OR}
+          >
             <Button
               className="h-10"
               type="button"

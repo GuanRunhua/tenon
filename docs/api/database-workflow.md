@@ -29,7 +29,10 @@ Run `pnpm build:packages` after installation or shared-package changes before `d
 | Check pending migrations (read-only)                    | `pnpm --filter api db:check`            | Yes                                                  |
 | Apply migrations                                       | `pnpm --filter api db:migrate`           | Yes, over a direct connection rather than Hyperdrive |
 | Regenerate the Better Auth schema                      | `pnpm --filter api db:auth`              | No                                                   |
-| Seed the first super administrator                     | `pnpm --filter api db:seed`              | Yes, migrated                                        |
+| Seed the isolated demo on this branch                  | `pnpm --filter api db:seed:demo`         | Local `tenon_demo`, migrated, templates registered    |
+| Seed the first super administrator on `main` only      | `pnpm --filter api db:seed`              | Yes, migrated                                        |
+
+On `demo`, build the shared packages, migrate the dedicated local database and run `pnpm --filter api email:register` before `db:seed:demo`. A rerun verifies the [sample data](runtime.md#demo-database-privileges) and refuses changes to it. Never seed a super administrator in the demo database.
 
 `drizzle.config.ts` also loads `apps/api/.env.local`; an exported variable takes precedence. It refuses to run while a leftover `apps/api/.env` exists, because Drizzle Kit loads that file first and it would win over `.env.local`. Generation reads only the schema and migration snapshots, so it works without `DATABASE_URL` or a running database.
 

@@ -7,6 +7,7 @@ import { z } from "zod";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { auditLogTableConfig } from "#/routes/_app/-instances/audit-log-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
 import type { AuditLog } from "@tenon/contracts";
@@ -53,7 +54,10 @@ function AuditLogsPage() {
   }
   return (
     <PageContainer
-      header={{ title: t("page.title"), description: t("page.description") }}
+      header={{
+        title: t("page.title"),
+        description: t(isDemoMode() ? "common:demo.auditRecords" : "page.description"),
+      }}
       content={{ fill: true }}
     >
       <AuditLogTable

@@ -11,6 +11,7 @@ import {
   RiFileHistoryLine,
 } from "@remixicon/react";
 
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
 import { getAllowedUserOperations } from "@tenon/contracts";
 import type { User, UserOperation } from "@tenon/contracts";
@@ -95,7 +96,8 @@ export function getUserMenuItems(
     const policy = USER_MENU_POLICIES[operation];
     return (
       isAllowedForTarget(operation, allowed) &&
-      isAuthorized({ ability, isSuperAdmin: actor.isSuperAdmin }, policy.authorization)
+      ((isDemoMode() && operation !== "auditHistory") ||
+        isAuthorized({ ability, isSuperAdmin: actor.isSuperAdmin }, policy.authorization))
     );
   }).map((operation): RowActionsMenuItem => ({
     key: operation,
@@ -112,7 +114,8 @@ export function getUserMenuItems(
 
 // The actions column follows the menu's policies; each row's state still filters its own menu.
 export function hasAnyUserOperation(actor: AuthorizationContext) {
-  return Object.values(USER_MENU_POLICIES).some((policy) =>
-    isAuthorized(actor, policy.authorization),
+  return (
+    isDemoMode() ||
+    Object.values(USER_MENU_POLICIES).some((policy) => isAuthorized(actor, policy.authorization))
   );
 }

@@ -1,6 +1,7 @@
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { preferencesSchema, DEFAULT_BRAND_COLOR } from "@tenon/contracts/schemas";
 
-export const APPEARANCE_CACHE_KEY = "tenon.appearance";
+export const APPEARANCE_CACHE_KEY = isDemoMode() ? "tenon-demo-appearance" : "tenon.appearance";
 export const APPEARANCE_CACHE_VERSION = 3;
 export const DEFAULT_APPEARANCE = preferencesSchema.parse({});
 export const SYSTEM_THEME_QUERY = "(prefers-color-scheme: dark)";

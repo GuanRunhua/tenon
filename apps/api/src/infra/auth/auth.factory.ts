@@ -22,6 +22,11 @@ import type { RecordSecurityAudit } from "./types/security-audit.types.ts";
 import { revokePasswordResetTokens } from "./utils/account-access.util.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
+import {
+  createDemoSessionGuard,
+  DEMO_SESSION_TOKEN_PREFIX,
+  isDemoActor,
+} from "./utils/demo-session.util.ts";
 import { readEmailLocale } from "./utils/email-locale.util.ts";
 import { consumePasskeyGrant } from "./utils/passkey-grant.util.ts";
 import { runEmailCallback } from "./utils/run-email-callback.util.ts";
@@ -43,6 +48,7 @@ export function createAuth(
   recordSecurityAudit?: RecordSecurityAudit,
   tasks?: ReturnType<typeof createBackgroundTasks>,
 ) {
+  const demoActorId = config.DEMO_ACTOR_ID;
   return betterAuth({
     appName: "Tenon",
     baseURL: config.BETTER_AUTH_URL,
@@ -110,12 +116,38 @@ export function createAuth(
     },
     // freshAge 0: the passkey password grant replaces Better Auth's 24-hour session-age check.
     session: { cookieCache: { enabled: false }, freshAge: 0 },
+    ...(demoActorId && { hooks: { before: createDemoSessionGuard(demoActorId) } }),
     databaseHooks: {
       session: {
         create: {
           // Runs after password verification, so a wrong password still answers 401 first and
           // the account state is disclosed only to someone who knows the password.
           before: async (session, context) => {
+            if (demoActorId) {
+              const actor = await db.query.users.findFirst({
+                columns: {
+                  id: true,
+                  email: true,
+                  isSuperAdmin: true,
+                  isPasswordSetupRequired: true,
+                  disabledAt: true,
+                  deletedAt: true,
+                  twoFactorEnabled: true,
+                },
+                where: { id: session.userId },
+              });
+              if (!actor || !isDemoActor(actor, demoActorId)) {
+                throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
+              }
+              return {
+                data: {
+                  ...session,
+                  token: `${DEMO_SESSION_TOKEN_PREFIX}${session.token}`,
+                  ipAddress: null,
+                  userAgent: null,
+                },
+              };
+            }
             const state = await readAccountState(db, session.userId);
             // A deleted account answers like an unregistered passkey on that path.
             if (
@@ -141,9 +173,11 @@ export function createAuth(
     advanced: {
       ...(tasks && { backgroundTasks: { handler: (promise) => tasks.run(promise) } }),
       // Local checkouts share one cookie host; isolate only development sessions by their public port.
-      ...(config.APP_ENV === "development" && {
-        cookiePrefix: `tenon-dev-${new URL(config.BETTER_AUTH_URL).port || "default"}`,
-      }),
+      ...(demoActorId
+        ? { cookiePrefix: `tenon-demo-${new URL(config.BETTER_AUTH_URL).port || "default"}` }
+        : config.APP_ENV === "development" && {
+            cookiePrefix: `tenon-dev-${new URL(config.BETTER_AUTH_URL).port || "default"}`,
+          }),
       database: { generateId: false },
       ipAddress: { ipAddressHeaders: [config.TRUSTED_IP_HEADER] },
     },
@@ -177,7 +211,7 @@ export function createAuth(
         registration: { afterVerification: consumePasskeyGrant },
       }),
       createPasskeyRegistration(),
-      createSecurityAudit(config.TRUSTED_IP_HEADER, recordSecurityAudit),
+      ...(demoActorId ? [] : [createSecurityAudit(config.TRUSTED_IP_HEADER, recordSecurityAudit)]),
     ],
     onAPIError: { onError: observeAuthError },
     // The request boundary owns diagnostics; the library logger only hands raw errors to that record.

@@ -6,6 +6,7 @@ import {
   RiFileHistoryLine,
 } from "@remixicon/react";
 
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import type { RowActionsMenuItem } from "#/routes/_app/-components/row-actions-menu/row-actions-menu.tsx";
 import type { Role } from "@tenon/contracts";
 import { isAuthorized } from "@tenon/contracts/permissions";
@@ -52,8 +53,11 @@ export function getRoleMenuItems(
       ? ["restore", "auditHistory"]
       : ["update", "members", "delete", "auditHistory"];
   return operations
-    .filter((operation) =>
-      isAuthorized({ ability, isSuperAdmin }, ROLE_OPERATION_POLICIES[operation].authorization),
+    .filter(
+      (operation) =>
+        (isDemoMode() &&
+          (operation === "update" || operation === "delete" || operation === "restore")) ||
+        isAuthorized({ ability, isSuperAdmin }, ROLE_OPERATION_POLICIES[operation].authorization),
     )
     .map((operation): RowActionsMenuItem => ({
       key: operation,
@@ -67,7 +71,10 @@ export function getRoleMenuItems(
 
 // The actions column follows the menu's policies; each row's state still filters its own menu.
 export function hasAnyRoleOperation(actor: AuthorizationContext) {
-  return Object.values(ROLE_OPERATION_POLICIES).some((policy) =>
-    isAuthorized(actor, policy.authorization),
+  return (
+    isDemoMode() ||
+    Object.values(ROLE_OPERATION_POLICIES).some((policy) =>
+      isAuthorized(actor, policy.authorization),
+    )
   );
 }

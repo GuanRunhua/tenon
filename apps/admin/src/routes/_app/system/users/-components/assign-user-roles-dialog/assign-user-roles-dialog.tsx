@@ -2,21 +2,25 @@ import { revalidateLogic, useSelector } from "@tanstack/react-form";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
+import { CAN_MODE } from "#/components/layout/can/constants/can-mode.constants.ts";
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import type { TableDialogProps } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useSetUserRoles } from "#/lib/apis/user/set-user-roles.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { RolePickerControl } from "#/routes/_app/system/users/-components/role-picker-control/role-picker-control.tsx";
 import type { User } from "@tenon/contracts";
 import { USER_POLICIES } from "@tenon/contracts/policies";
 import { setUserRolesInputSchema } from "@tenon/contracts/schemas";
 
-// Only the actual super-administrator flag permits mounting assignment reads and writes. A denied
-// gate mounts no container, so its opener stays busy until the page changes; the row action has the
-// same policy gate, which keeps that state unreachable.
+// Keep this gate in sync with the row action: a denied opener has no dialog to settle it.
 export function AssignUserRolesDialog(props: TableDialogProps<{ user: User }>) {
   return (
-    <Can authorization={USER_POLICIES.setRoles.authorization}>
+    <Can
+      authorization={USER_POLICIES.setRoles.authorization}
+      condition={isDemoMode()}
+      mode={CAN_MODE.OR}
+    >
       <AssignmentForm {...props} />
     </Can>
   );

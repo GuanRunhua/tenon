@@ -32,6 +32,7 @@
         "DATABASE_URL",
         "BETTER_AUTH_SECRET",
         "BETTER_AUTH_URL",
+        "DEMO_ACTOR_ID",
         "TRUSTED_IP_HEADER",
         "APP_VERSION",
         "APP_COMMIT",

@@ -8,8 +8,8 @@
     "#test/*": "./test/*"
   },
   "scripts": {
-    "dev": "vp dev",
-    "build": "vp build",
+    "dev": "vp dev --mode demo",
+    "build": "vp build --mode demo",
     "preview": "vp preview",
     "typecheck": "tsc --noEmit",
     "test": "vp test run"

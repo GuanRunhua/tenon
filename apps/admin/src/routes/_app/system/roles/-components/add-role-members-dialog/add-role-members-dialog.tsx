@@ -14,6 +14,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { useLocalizedText } from "#/hooks/use-localized-text.ts";
 import { usePausedReadMessage } from "#/hooks/use-paused-read-message.ts";
 import { useAddRoleMembers } from "#/lib/apis/role/add-role-members.api.ts";
+import { DemoReadOnlyError } from "#/lib/utils/demo-mode.util.ts";
 import { getErrorMessage } from "#/lib/utils/error-message.util.ts";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { getUserOperationRejection, KEYWORD_MAX_LENGTH } from "@tenon/contracts";
@@ -49,7 +50,9 @@ export function AddRoleMembersDialog({
         });
       } catch (error) {
         // A rejected add can mean candidates changed, so the page reads again.
-        void query.refetch();
+        if (!(error instanceof DemoReadOnlyError)) {
+          void query.refetch();
+        }
         throw error;
       }
     },

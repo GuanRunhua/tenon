@@ -1,3 +1,4 @@
+import { DemoReadOnlyError } from "#/lib/utils/demo-mode.util.ts";
 import {
   TENON_ERRORS,
   VALIDATION_RULES,
@@ -96,6 +97,9 @@ type TranslateField = (
 
 // Keep structured errors in state and translate during rendering so language switches update existing feedback.
 export function getErrorMessageKey(error: unknown, intent: "read" | "write" = "read") {
+  if (error instanceof DemoReadOnlyError) {
+    return "common:errors.demoReadOnly";
+  }
   if (error instanceof TenonRemoteException) {
     if (error.code === TENON_ERRORS.EMAIL_SEND_FAILED.code) {
       const data = TENON_ERRORS.EMAIL_SEND_FAILED.data.safeParse(error.data);

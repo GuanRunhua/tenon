@@ -1,7 +1,8 @@
-import { isNull, sql } from "drizzle-orm";
+import { and, isNull, sql } from "drizzle-orm";
 
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
+import { getDemoFixtureScope } from "#/infra/db/utils/demo-fixture-scope.util.ts";
 import { createListQuery } from "#/infra/list-query/list-query.base.ts";
 import { selectsFilterValue } from "#/infra/list-query/utils/selects-filter-value.util.ts";
 import { roleSearchConfig, VALUE_TYPES } from "@tenon/contracts";
@@ -18,10 +19,13 @@ const ROLE_LIST = createListQuery(roleSearchConfig, roles, (table) => ({
   },
 }));
 // Related permissions and member counts are projected without exposing private storage fields.
-export async function listRoles(db: DbExecutor, input: ListRolesInput) {
+export async function listRoles(db: DbExecutor, input: ListRolesInput, isDemo = false) {
   return await ROLE_LIST.paginateOffset(input, {
     scope: (table) =>
-      selectsFilterValue(input.filter, "status", "deleted") ? undefined : isNull(table.deletedAt),
+      and(
+        isDemo ? getDemoFixtureScope(table.id) : undefined,
+        selectsFilterValue(input.filter, "status", "deleted") ? undefined : isNull(table.deletedAt),
+      ),
     count: (where) => db.$count(roles, where(roles)),
     rows: async ({ where, orderBy, limit, offset }) => {
       const rows = await db.query.roles.findMany({
@@ -36,7 +40,7 @@ export async function listRoles(db: DbExecutor, input: ListRolesInput) {
         with: { permissions: { columns: { permission: true } } },
         extras: {
           memberCount: (table) =>
-            sql<number>`(select count(*)::int from ${userRoles} where ${userRoles.roleId} = ${table.id})`,
+            sql<number>`(select count(*)::int from ${userRoles} where ${userRoles.roleId} = ${table.id}${isDemo ? sql` and ${getDemoFixtureScope(userRoles.userId)}` : sql.empty()})`,
         },
         where: { RAW: where },
         orderBy,

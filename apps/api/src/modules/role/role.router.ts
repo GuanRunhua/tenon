@@ -12,7 +12,9 @@ import {
   updateRole,
 } from "./services/role.service.ts";
 export const roleRouter = {
-  list: os.role.list.handler(({ context, input }) => listRoles(context.db, input)),
+  list: os.role.list.handler(({ context, input }) =>
+    listRoles(context.db, input, Boolean(context.config.DEMO_ACTOR_ID)),
+  ),
   create: os.role.create.handler(({ context, input }) =>
     createRole(context.db, createAuditRequest(context), input),
   ),

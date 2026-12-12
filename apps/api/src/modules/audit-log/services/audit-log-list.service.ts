@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
+import { getDemoFixtureScope, isDemoFixtureId } from "#/infra/db/utils/demo-fixture-scope.util.ts";
 import { createListQuery } from "#/infra/list-query/list-query.base.ts";
 import { loadRoleSummaries } from "#/modules/role/services/role-summary.service.ts";
 import { loadUserSummaries } from "#/modules/user/services/user-summary.service.ts";
@@ -180,7 +181,7 @@ function getRoleAssignmentScope(table: typeof auditLogs, roleKey: string) {
 }
 
 // Rows and cursor existence share the target scope; names resolve in one batch per kind.
-export async function listAuditLogs(db: DbExecutor, input: ListAuditLogsInput) {
+export async function listAuditLogs(db: DbExecutor, input: ListAuditLogsInput, isDemo = false) {
   // Stored member IDs are lowercase JSON text, which compares case-sensitively unlike a UUID column.
   const targetId = input.targetId?.toLowerCase();
   const roleKey =
@@ -189,7 +190,10 @@ export async function listAuditLogs(db: DbExecutor, input: ListAuditLogsInput) {
       : (await loadRoleSummaries(db, { ids: [targetId], keys: [] })).byId.get(targetId)?.key;
   return await AUDIT_LOG_LIST.paginateCursor(input, {
     scope: (table) =>
-      targetId === undefined ? undefined : getTargetHistoryScope(table, targetId, roleKey),
+      and(
+        isDemo ? getDemoFixtureScope(table.id) : undefined,
+        targetId === undefined ? undefined : getTargetHistoryScope(table, targetId, roleKey),
+      ),
     rows: async ({ where, orderBy, limit, cursorValue }) => {
       const rows = await db.query.auditLogs.findMany({
         columns: AUDIT_LOG_COLUMNS,
@@ -231,7 +235,10 @@ export async function listAuditLogs(db: DbExecutor, input: ListAuditLogsInput) {
 
 // The scope's own name, read by ID rather than from listed records, so a filter that leaves only
 // records stored on the other side of a membership still names it.
-export async function getAuditTarget(db: DbExecutor, targetId: string) {
+export async function getAuditTarget(db: DbExecutor, targetId: string, isDemo = false) {
+  if (isDemo && !isDemoFixtureId(targetId)) {
+    return null;
+  }
   const id = targetId.toLowerCase();
   const [userSummaries, roleSummaries] = await Promise.all([
     loadUserSummaries(db, [id]),

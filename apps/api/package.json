@@ -8,14 +8,15 @@
     "#test/*": "./test/*"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=.env.local --watch src/node.ts",
-    "start": "node --enable-source-maps --env-file-if-exists=.env.local dist/node/node.mjs",
+    "dev": "node --env-file-if-exists=.env.local --watch src/demo-node.ts",
+    "start": "node --enable-source-maps --env-file-if-exists=.env.local dist/node/demo-node.mjs",
     "build": "pnpm build:node && pnpm build:worker && pnpm build:worker:check",
     "db:auth": "auth generate --config auth.config.ts --output src/infra/db/schema/auth.table.ts --yes",
     "db:generate": "drizzle-kit generate",
     "db:check": "node --env-file-if-exists=.env.local src/db-check.ts",
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local src/seed-super-admin.ts",
+    "db:seed:demo": "node --env-file-if-exists=.env.local src/seed-demo.ts",
     "email:register": "node --env-file-if-exists=.env.local src/register-email-templates.ts",
     "typecheck": "tsc --noEmit",
     "test": "vp test run",

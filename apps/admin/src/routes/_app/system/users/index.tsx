@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Trans, useTranslation } from "react-i18next";
 
 import { Can } from "#/components/layout/can/can.tsx";
+import { CAN_MODE } from "#/components/layout/can/constants/can-mode.constants.ts";
 import { PageContainer } from "#/components/layout/page-container/page-container.tsx";
 import { useTableActions } from "#/components/tenon/tenon-table/hooks/use-table-actions.tsx";
 import { useTableSearch } from "#/components/tenon/tenon-table/hooks/use-table-search.ts";
@@ -10,6 +11,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { useEnableUser } from "#/lib/apis/user/enable-user.api.ts";
 import { useRestoreUser } from "#/lib/apis/user/restore-user.api.ts";
 import { useUndoDeleteUser } from "#/lib/apis/user/undo-delete-user.api.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { createDialogOpener } from "#/routes/_app/-factories/dialog-opener.factory.tsx";
 import { userTableConfig } from "#/routes/_app/-instances/user-table-config.instance.ts";
 import { requirePermission } from "#/routes/_app/-utils/require-permission.util.ts";
@@ -114,7 +116,11 @@ function UsersPage() {
         title: t("page.title"),
         description: t("page.description"),
         actions: (
-          <Can authorization={USER_POLICIES.create.authorization}>
+          <Can
+            authorization={USER_POLICIES.create.authorization}
+            condition={isDemoMode()}
+            mode={CAN_MODE.OR}
+          >
             <Button
               id="user-create"
               type="button"

@@ -3,9 +3,15 @@ import type { i18n } from "i18next";
 import { localeSchema } from "@tenon/contracts";
 import type { Locale } from "@tenon/contracts";
 
+import { isDemoMode } from "./demo-mode.util.ts";
+import { readDemoPreferences, writeDemoPreferences } from "./demo-preferences.util.ts";
+
 const LOCALE_STORAGE_KEY = "tenon.locale";
 
 export function readBrowserLocale() {
+  if (isDemoMode()) {
+    return readDemoPreferences()?.locale;
+  }
   try {
     return localeSchema.safeParse(localStorage.getItem(LOCALE_STORAGE_KEY)).data;
   } catch {
@@ -48,6 +54,10 @@ export async function switchLocale(i18n: i18n, locale: Locale) {
 // Switches the page to a language and remembers it for signed-out visits.
 export async function switchAndRememberLocale(i18n: i18n, locale: Locale) {
   await switchLocale(i18n, locale);
+  if (isDemoMode()) {
+    writeDemoPreferences({ locale });
+    return;
+  }
   try {
     localStorage.setItem(LOCALE_STORAGE_KEY, locale);
   } catch {

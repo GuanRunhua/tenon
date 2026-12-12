@@ -32,4 +32,4 @@ COPY --from=dependencies --chown=node:node /app/ .
 USER node
 WORKDIR /app/apps/api
 EXPOSE 3000
-CMD ["node", "--enable-source-maps", "dist/node/node.mjs"]
+CMD ["node", "--enable-source-maps", "dist/node/demo-node.mjs"]

@@ -13,6 +13,7 @@
     "activitySummary": "Review sign-ins and security changes"
   },
   "profile": {
+    "demoDescription": "Try editing your name. The demo won’t save changes.",
     "description": "Your name appears in menus and in the operation log.",
     "emailDescription": "You sign in with this email. It cannot be changed here.",
     "lastSignIn": "Last sign-in",
@@ -30,6 +31,9 @@
     "writeUnconfirmed": "We could not confirm the result. Reload the page, then check Recent activity before submitting again."
   },
   "devices": {
+    "demoDescription": "Only sample devices are shown. Other visitors’ sessions are private.",
+    "sample": "Sample",
+    "sampleActivity": "Sample activity: {{time}}",
     "description": "Review where you are signed in and sign out devices you do not recognize.",
     "thisDevice": "This device",
     "unknown": "Unknown device",
@@ -52,6 +56,7 @@
     "acknowledgedReadError": "Sign-out completed. Refresh the devices to see the current list."
   },
   "activity": {
+    "demoDescription": "This list shows sample security activity, not real visitor activity.",
     "description": "Review sign-ins and security changes to your account.",
     "empty": "No security activity yet.",
     "loadMore": "Load more",

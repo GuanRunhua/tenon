@@ -205,7 +205,12 @@
     "chinese": "中文",
     "saving": "正在保存语言…"
   },
+  "demo": {
+    "auditRecords": "这里只展示示例操作记录，不显示访客的真实活动。",
+    "deliveryRecords": "这里只展示示例投递记录。演示环境不会发送邮件。"
+  },
   "errors": {
+    "demoReadOnly": "当前为演示环境，无法保存更改。",
     "generic": "操作失败，请重试。",
     "unauthorized": "登录已失效，请刷新页面后继续。",
     "accountDisabled": "账号已停用，请联系管理员。",
@@ -601,6 +606,8 @@
     "warning": "警告"
   },
   "settings": {
+    "demoNote": "演示偏好仅存于此浏览器，不会保存到共享账号。",
+    "demoApplied": "偏好已在此浏览器应用",
     "title": "界面设置",
     "close": "关闭设置",
     "note": "更改会自动保存到你的账号。",

@@ -21,6 +21,7 @@ import { useGetSessions } from "#/lib/apis/account/get-sessions.api.ts";
 import { useRevokeOtherSessions } from "#/lib/apis/account/revoke-other-sessions.api.ts";
 import { useRevokeSession } from "#/lib/apis/account/revoke-session.api.ts";
 import { message } from "#/lib/instances/message.instance.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import { getDaysSinceActive } from "#/routes/_app/-utils/days-since-active.util.ts";
 import { describeUserAgent } from "#/routes/_app/-utils/user-agent.util.ts";
@@ -29,6 +30,7 @@ import type { AccountSession } from "@tenon/contracts/schemas";
 // Reads and confirmed writes have separate feedback: an acknowledged deletion is never retried.
 export function AccountDevices() {
   const { t, i18n } = useTranslation(["account", "common"]);
+  const isDemo = isDemoMode();
   const query = useGetSessions();
   const pausedMessage = usePausedReadMessage(query.isPaused);
   const revoke = useRevokeSession();
@@ -100,6 +102,12 @@ export function AccountDevices() {
     }
   }
   function activity(item: AccountSession) {
+    if (isDemo) {
+      return t("devices.sampleActivity", {
+        time:
+          formatDateValue(item.lastActiveAt, i18n.language, "dateTime")?.text ?? item.lastActiveAt,
+      });
+    }
     if (item.isCurrent) {
       return t("devices.activeNow");
     }
@@ -131,7 +139,9 @@ export function AccountDevices() {
   return (
     <>
       <h2 className="text-lg font-semibold">{t("sections.devices")}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{t("devices.description")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {t(isDemo ? "devices.demoDescription" : "devices.description")}
+      </p>
       {query.isError && (!query.isPaused || isAcknowledgedReadFailure) && (
         <ReadErrorAlert
           className="mt-6"
@@ -174,7 +184,11 @@ export function AccountDevices() {
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">{deviceName(item)}</span>
-                {item.isCurrent && <Badge variant="secondary">{t("devices.thisDevice")}</Badge>}
+                {isDemo ? (
+                  <Badge variant="outline">{t("devices.sample")}</Badge>
+                ) : (
+                  item.isCurrent && <Badge variant="secondary">{t("devices.thisDevice")}</Badge>
+                )}
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 {item.ipAddress ?? t("devices.unknownIp")} · {activity(item)}

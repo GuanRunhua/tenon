@@ -9,12 +9,13 @@ import { Button } from "#/components/ui/button.tsx";
 import { toast } from "#/components/ui/toast.tsx";
 import { useSendTestEmail } from "#/lib/apis/email/send-test-email.api.ts";
 import { TOAST_LONG_TIMEOUT } from "#/lib/constants/toast.constants.ts";
+import { DemoReadOnlyError } from "#/lib/utils/demo-mode.util.ts";
 import { EMAIL_LOCALE_LABELS } from "#/routes/_app/system/-constants/email-options.constants.ts";
 import { localeSchema } from "@tenon/contracts";
 import type { EmailProviderKind } from "@tenon/contracts";
 import { sendTestEmailInputSchema } from "@tenon/contracts/schemas";
 
-type TestEmailDialogProps = { provider: NonNullable<EmailProviderKind> };
+type TestEmailDialogProps = { provider: EmailProviderKind };
 
 const appRoute = getRouteApi("/_app");
 
@@ -67,7 +68,7 @@ export function TestEmailDialog({ provider }: TestEmailDialogProps) {
       // After a failure the link sits at the footer's start; phones stack it above the actions.
       renderActions={({ cancel, submit }) => (
         <>
-          {send.isError && (
+          {send.isError && !(send.error instanceof DemoReadOnlyError) && (
             <Button
               variant="link"
               nativeButton={false}
