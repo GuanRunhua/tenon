@@ -4,6 +4,7 @@ import { getAccountState } from "#/infra/auth/utils/account-state.util.ts";
 import type { DbExecutor } from "#/infra/db/db.factory.ts";
 import { users } from "#/infra/db/schema/auth.table.ts";
 import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
+import { getDemoFixtureScope } from "#/infra/db/utils/demo-fixture-scope.util.ts";
 import { relatedExists } from "#/infra/list-query/utils/related-exists.util.ts";
 import { getUserOperationRejection } from "@tenon/contracts";
 import type { RoleSummary } from "@tenon/contracts";
@@ -13,11 +14,17 @@ import {
   TenonForbiddenException,
   TenonNotFoundException,
 } from "@tenon/exceptions";
-// Assignment readers share the live-role predicate and the stable public role-key order. Keys are
-// the canonical lowercase IDs PostgreSQL returns, so callers holding input IDs lowercase them.
+
+// A membership must not reveal a role through either the returned labels or a role filter.
+function getVisibleRoleScope(isDemo: boolean) {
+  return and(isNull(roles.deletedAt), isDemo ? getDemoFixtureScope(roles.id) : undefined);
+}
+
+// Keys are the canonical lowercase IDs PostgreSQL returns; keep the public role-key order.
 export async function loadUserRoles(
   db: DbExecutor,
   userIds: readonly string[],
+  isDemo = false,
 ): Promise<Map<string, RoleSummary[]>> {
   const result = new Map<string, RoleSummary[]>();
   if (userIds.length === 0) {
@@ -31,7 +38,7 @@ export async function loadUserRoles(
       name: roles.name,
     })
     .from(userRoles)
-    .innerJoin(roles, and(eq(userRoles.roleId, roles.id), isNull(roles.deletedAt)))
+    .innerJoin(roles, and(eq(userRoles.roleId, roles.id), getVisibleRoleScope(isDemo)))
     .where(inArray(userRoles.userId, userIds))
     .orderBy(asc(roles.key));
   for (const { userId, ...role } of rows) {
@@ -42,7 +49,7 @@ export async function loadUserRoles(
   return result;
 }
 // This predicate is added by user.list to both count and every row query, including page retries.
-export function getUserRoleScope(table: typeof users, roleId: string | undefined) {
+export function getUserRoleScope(table: typeof users, roleId: string | undefined, isDemo: boolean) {
   return roleId === undefined
     ? undefined
     : relatedExists(
@@ -50,7 +57,7 @@ export function getUserRoleScope(table: typeof users, roleId: string | undefined
         eq(userRoles.userId, table.id),
         and(
           eq(userRoles.roleId, roleId),
-          relatedExists(roles, eq(roles.id, userRoles.roleId), isNull(roles.deletedAt)),
+          relatedExists(roles, eq(roles.id, userRoles.roleId), getVisibleRoleScope(isDemo)),
         ),
       );
 }

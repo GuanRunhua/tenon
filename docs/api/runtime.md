@@ -59,7 +59,7 @@ The Demo rejects nonempty `EMAIL_PROVIDER`, `EMAIL_FROM`, `RESEND_API_KEY` and `
 
 Better Auth verifies a password before the session-creation hook checks the designated active ordinary identity. Fresh session lookup or sign-out checks the signed Demo cookie, its session type and the same identity before renewal or deletion. Public login does not write `users.last_sign_in_at`, audit records or visitor IP and user agent fields on the session. Two visitors use separate session rows. Sign-out deletes only the row referred to by its cookie.
 
-The [Demo RPC allowlist](../../apps/api/src/infra/orpc/constants/demo-procedures.constants.ts) narrows access after the normal lifecycle and permission checks and before the idempotency and service layers. It does not grant permissions. Account devices are fixed display data. User, role, audit and delivery queries use the reserved sample UUID scope, including row filtering, cursor checks and delivery counts. Previews use registered templates with synthetic values.
+The [Demo RPC allowlist](../../apps/api/src/infra/orpc/constants/demo-procedures.constants.ts) narrows access after the normal lifecycle and permission checks and before the idempotency and service layers. It does not grant permissions. Account devices are fixed display data. User, role, audit and delivery queries use the reserved sample UUID scope, including row filtering, cursor checks and delivery counts. For `user.list`, both the role summaries on a sample user and membership checks for `roleId` require a live sample role. A non-sample role selects no users, even if a membership was added after seeding. Previews use registered templates with synthetic values.
 
 ### Demo database privileges
 

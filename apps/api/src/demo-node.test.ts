@@ -15,7 +15,7 @@ import { auditLogs } from "#/infra/db/schema/audit-log.table.ts";
 import { accounts, sessions, users } from "#/infra/db/schema/auth.table.ts";
 import { emailEvents, emailMessages } from "#/infra/db/schema/email.table.ts";
 import { idempotencyRecords } from "#/infra/db/schema/idempotency.table.ts";
-import { roles } from "#/infra/db/schema/role.table.ts";
+import { roles, userRoles } from "#/infra/db/schema/role.table.ts";
 import { requireLocalDemoDatabase, seedDemo } from "#/infra/db/seeds/demo.seed.ts";
 import { DEMO_READ_PROCEDURES } from "#/infra/orpc/constants/demo-procedures.constants.ts";
 import { orpcRouter } from "#/modules/orpc.router.ts";
@@ -365,7 +365,14 @@ test("other users, old sessions and non-active demo actors are refused, and priv
     ipAddress: "203.0.113.99",
     userAgent: "privacy-marker",
   });
-  await standard.db.insert(roles).values({ key: "privacy-marker", name: { en: "privacy-marker" } });
+  const [privateRole] = await standard.db
+    .insert(roles)
+    .values({ key: "privacy-marker", name: { en: "privacy-marker" } })
+    .returning({ id: roles.id });
+  if (!privateRole) {
+    throw new Error("Expected a non-demo role");
+  }
+  await standard.db.insert(userRoles).values({ userId: DEMO_ACTOR_ID, roleId: privateRole.id });
   const { contentHash } = emailTemplates["email.test"];
   await standard.db.insert(emailMessages).values({
     templateKey: "email.test",
@@ -391,6 +398,22 @@ test("other users, old sessions and non-active demo actors are refused, and priv
     reason: "privacy-marker",
   });
   const client = createRpcClient(request, { cookie });
+  // An unexpected assignment must neither appear on the user nor select that user by role.
+  const [visitorRole] = (await client.role.list({ q: "demo-visitor" })).items;
+  if (!visitorRole) {
+    throw new Error("Expected the public visitor role");
+  }
+  for (const pagination of ["offset", "cursor"] as const) {
+    const visible = await client.user.list({ pagination, q: DEMO_EMAIL, roleId: visitorRole.id });
+    expect(visible.items).toMatchObject([{ id: DEMO_ACTOR_ID, roles: [{ key: "demo-visitor" }] }]);
+    const hidden = await client.user.list({ pagination, roleId: privateRole.id, pageSize: 1 });
+    expect(hidden.items).toStrictEqual([]);
+    expect(hidden.pagination).toMatchObject({
+      hasNextPage: false,
+      hasPreviousPage: false,
+      ...(pagination === "offset" ? { total: 0 } : { startCursor: null, endCursor: null }),
+    });
+  }
   for (const result of await Promise.all([
     client.user.list({ q: "privacy-marker" }),
     client.role.list({ q: "privacy-marker" }),
@@ -419,3 +442,4 @@ test("other users, old sessions and non-active demo actors are refused, and priv
   expect(await standard.db.$count(sessions)).toBeGreaterThan(2);
   expect((await request(new Request(`${TEST_ORIGIN}/api/health`))).status).toBe(200);
 });
+

@@ -64,7 +64,7 @@ export async function listUsers(db: DbExecutor, input: ListUsersInput, isDemo = 
     return and(
       isDeletedIncluded ? undefined : isNull(table.deletedAt),
       isDemo ? getDemoFixtureScope(table.id) : undefined,
-      getUserRoleScope(table, input.roleId),
+      getUserRoleScope(table, input.roleId, isDemo),
     );
   }
   if (input.pagination === "cursor") {
@@ -81,6 +81,7 @@ export async function listUsers(db: DbExecutor, input: ListUsersInput, isDemo = 
         const memberships = await loadUserRoles(
           db,
           rows.map((row) => row.id),
+          isDemo,
         );
         return rows.map((row) => ({
           item: { ...projectUser(row), roles: memberships.get(row.id) ?? [] },
@@ -105,6 +106,7 @@ export async function listUsers(db: DbExecutor, input: ListUsersInput, isDemo = 
       const memberships = await loadUserRoles(
         db,
         rows.map((row) => row.id),
+        isDemo,
       );
       return rows.map((row) => ({ ...projectUser(row), roles: memberships.get(row.id) ?? [] }));
     },
