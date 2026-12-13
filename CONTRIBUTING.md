@@ -70,7 +70,8 @@ When the user asks for one:
 
 - Intermediate commits run the affected checks ([test execution](docs/coding-standards/testing.md#execution)); `pnpm check` runs once at task closeout and again before push or merge when code changed since. API tests need an exported `DATABASE_URL` ([checks and builds](README.md#checks-and-builds)). Build, deployment or Worker changes also need `pnpm build` (Admin, API Node/Worker builds and the API output-config Wrangler dry run) and the Admin Wrangler dry run ([Cloudflare build validation](deploy/README.md#cloudflare-build-validation)).
 - A Vite+ pre-commit hook ([`.vite-hooks/pre-commit`](.vite-hooks/pre-commit)) fixes format and lint on staged files and typechecks every workspace. Enable it once per clone with `pnpm exec vp hooks enable`; worktrees share the setting. It does not replace `pnpm check`.
-- By the owner's decision, this repository has no CI, Dependabot, PR-title automation or branch protection. Report the checks you actually ran, and treat no remote check as required.
+- By the owner's decision, `main` has no CI, Dependabot, PR-title automation or branch protection. Report the checks you actually ran, and treat no remote check as required.
+- Only the long-lived `demo` branch runs CI: [`.github/workflows/demo.yml`](.github/workflows/demo.yml) runs `pnpm check` against PostgreSQL 18 on every push to `demo`. A passing run does not replace the local checks above.
 
 ## Authorization
 
