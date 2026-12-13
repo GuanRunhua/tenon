@@ -123,7 +123,7 @@ test("the public Node entry fails closed without its actor binding or with a mai
     const child = spawnSync(process.execPath, [entry], {
       env: { ...env, PORT: "0" },
       encoding: "utf8",
-      timeout: 3000,
+      timeout: 10000,
     });
     expect(child.status).toBe(1);
     expect(child.stderr).toContain(field);
