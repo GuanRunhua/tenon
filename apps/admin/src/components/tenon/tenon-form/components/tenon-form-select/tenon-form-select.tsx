@@ -620,7 +620,9 @@ function SelectCombobox<
     <InputGroupButton
       size="icon-xs"
       variant="ghost"
-      render={<ComboboxTrigger />}
+      // Base UI names the trigger a combobox until the input mounts; this one is never more than
+      // a button.
+      render={<ComboboxTrigger role="button" />}
       data-slot="input-group-button"
       className="data-pressed:bg-transparent"
       disabled={controlProps.disabled}
