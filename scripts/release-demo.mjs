@@ -1,10 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, resolve, sep } from "node:path";
 
 const ROOT = resolve(import.meta.dirname, "..");
+const BUILD_RECORD = join(ROOT, "dist/demo-build.json");
 const WORKER_OUTPUT = join(ROOT, "apps/api/dist/worker");
 const ORIGIN = "https://tenon-demo.itechhub.dev";
 const ACTOR = "de000000-0000-4000-8000-000000000001";
@@ -46,6 +55,23 @@ function stageFiles(source, destination, digest) {
   }
 }
 
+// Only this command may produce a build record. A failed rebuild must not leave an old one valid.
+function buildDemo() {
+  rmSync(BUILD_RECORD, { force: true });
+  execFileSync("pnpm", ["build"], {
+    cwd: ROOT,
+    stdio: ["ignore", 2, 2],
+    env: {
+      ...process.env,
+      TURBO_FORCE: "true",
+      WRANGLER_SEND_METRICS: "false",
+      CLOUDFLARE_API_TOKEN: undefined,
+      CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false",
+      CLOUDFLARE_INCLUDE_PROCESS_ENV: "false",
+    },
+  });
+}
+
 // A release is tied to the reviewed Git revision, the exact staged bytes and an external operational receipt.
 function verify(plan, sha, fingerprint, action) {
   requireCheck(
@@ -65,8 +91,11 @@ function verify(plan, sha, fingerprint, action) {
     plan.origin === ORIGIN && plan.database === "tenon_demo",
     "Unexpected release target",
   );
-  for (const id of [plan.accountId, plan.hyperdriveId]) {
-    requireCheck(/^(?!0{32}$)[0-9a-f]{32}$/.test(id), "Missing or placeholder binding");
+  for (const id of [plan.accountId, plan.hyperdriveId, plan.previousHyperdriveId]) {
+    requireCheck(
+      typeof id === "string" && /^(?!0{32}$)[0-9a-f]{32}$/.test(id),
+      "Missing or placeholder binding",
+    );
   }
   for (const name of [plan.apiWorker, plan.adminWorker]) {
     requireCheck(
@@ -78,9 +107,7 @@ function verify(plan, sha, fingerprint, action) {
     );
   }
   requireCheck(
-    plan.apiWorker !== plan.adminWorker &&
-      plan.hyperdriveId !== plan.previousHyperdriveId &&
-      /^(?!0{32}$)[0-9a-f]{32}$/.test(plan.previousHyperdriveId),
+    plan.apiWorker !== plan.adminWorker && plan.hyperdriveId !== plan.previousHyperdriveId,
     "Targets must be distinct from each other and from the old database binding",
   );
   requireCheck(
@@ -106,12 +133,34 @@ function verify(plan, sha, fingerprint, action) {
       "Close old ingress and put the site in maintenance first",
     );
   }
-  if (action === "admin") {
+  // Bind both stage approvals to one ordered target, not to the operator's mutable receipt.
+  const releaseFingerprint = createHash("sha256")
+    .update(
+      JSON.stringify({
+        mainCommit: plan.mainCommit,
+        demoCommit: sha,
+        sha256: fingerprint,
+        origin: plan.origin,
+        database: plan.database,
+        accountId: plan.accountId,
+        apiWorker: plan.apiWorker,
+        adminWorker: plan.adminWorker,
+        hyperdriveId: plan.hyperdriveId,
+        previousHyperdriveId: plan.previousHyperdriveId,
+      }),
+    )
+    .digest("hex");
+  if (
+    action === "admin" ||
+    plan.verifiedApiCommit !== undefined ||
+    plan.verifiedApiFingerprint !== undefined
+  ) {
     requireCheck(
-      plan.verifiedApiCommit === sha && plan.verifiedApiFingerprint === fingerprint,
-      "Verify the API before publishing Admin",
+      plan.verifiedApiCommit === sha && plan.verifiedApiFingerprint === releaseFingerprint,
+      "Verify the API for this exact release target before publishing Admin",
     );
   }
+  return releaseFingerprint;
 }
 
 // Upload one stage at a time, from an isolated directory with no local config or inherited mail variables.
@@ -179,15 +228,16 @@ function publish(action, plan, sha, directory, generated) {
 function run(directory) {
   const [action = "check", receipt, approval, ...extra] = process.argv.slice(2);
   requireCheck(
-    ["fingerprint", "check", "api", "admin"].includes(action) && extra.length === 0,
-    "Expected fingerprint, check, api or admin",
+    ["build", "fingerprint", "check", "api", "admin"].includes(action) && extra.length === 0,
+    "Expected build, fingerprint, check, api or admin",
   );
   // Read the checkout itself rather than trusting version labels in the operator receipt.
   const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
   requireCheck(git("branch", "--show-current") === "demo", "Not the demo branch");
   const sha = git("rev-parse", "HEAD");
-  const clean = !git("status", "--porcelain");
-  requireCheck(clean || action === "fingerprint", "Demo checkout is dirty");
+  const status = git("status", "--porcelain");
+  const clean = status === "";
+  requireCheck(clean || action === "build" || action === "fingerprint", "Demo checkout is dirty");
   for (const key of [
     "EMAIL_PROVIDER",
     "RESEND_API_KEY",
@@ -196,6 +246,15 @@ function run(directory) {
     "RESEND_DEBUG",
   ]) {
     requireCheck(!process.env[key], "Remove email configuration");
+  }
+  if (action === "build") {
+    requireCheck(receipt === undefined, "Build does not accept a receipt or approval");
+    buildDemo();
+  } else {
+    requireCheck(
+      existsSync(BUILD_RECORD),
+      "Missing build record; run node scripts/release-demo.mjs build",
+    );
   }
   const digest = createHash("sha256");
   stageFiles(WORKER_OUTPUT, join(directory, "api"), digest);
@@ -232,8 +291,26 @@ function run(directory) {
     "Admin shell is missing",
   );
   const fingerprint = digest.digest("hex");
-  console.log(JSON.stringify({ demoCommit: sha, sha256: fingerprint, clean }));
-  if (action === "fingerprint") {
+  const build = { demoCommit: sha, sha256: fingerprint, clean };
+  if (action === "build") {
+    requireCheck(
+      git("branch", "--show-current") === "demo" &&
+        git("rev-parse", "HEAD") === sha &&
+        git("status", "--porcelain") === status,
+      "Checkout changed during build",
+    );
+    mkdirSync(join(ROOT, "dist"), { recursive: true });
+    writeFileSync(BUILD_RECORD, JSON.stringify(build), { flag: "wx" });
+  } else {
+    // Never label an existing dist directory with today's HEAD, even for diagnostics.
+    const recorded = JSON.parse(readFileSync(BUILD_RECORD, "utf8"));
+    requireCheck(
+      recorded?.demoCommit === sha && recorded.sha256 === fingerprint && recorded.clean === clean,
+      "Demo build does not match this checkout; run the demo build again",
+    );
+  }
+  if (action === "build" || action === "fingerprint") {
+    console.log(JSON.stringify(build));
     return;
   }
   requireCheck(
@@ -242,15 +319,17 @@ function run(directory) {
   );
   const plan = JSON.parse(readFileSync(receipt, "utf8"));
   requireCheck(plan && typeof plan === "object" && !Array.isArray(plan), "Invalid release receipt");
-  verify(plan, sha, fingerprint, action);
+  const releaseFingerprint = verify(plan, sha, fingerprint, action);
   if (action === "check") {
+    console.log(JSON.stringify({ ...build, releaseFingerprint }));
     return;
   }
   requireCheck(
-    approval === `--approve-${action}=${sha}`,
-    "Explicit stage approval for this commit is required",
+    approval === `--approve-${action}=${releaseFingerprint}`,
+    "Explicit stage approval for this build and target is required",
   );
   publish(action, plan, sha, directory, generated);
+  console.log(JSON.stringify({ ...build, releaseFingerprint }));
 }
 
 const directory = mkdtempSync(join(tmpdir(), "tenon-release-"));

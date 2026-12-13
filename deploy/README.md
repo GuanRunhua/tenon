@@ -10,12 +10,14 @@ Before release, create or update the `demo` worktree from a **reviewed main SHA*
 
 ```sh
 node --test scripts/release-demo.test.mjs
-pnpm build
+node scripts/release-demo.mjs build
 pnpm --filter admin exec wrangler deploy --dry-run --outdir dist/worker
 node scripts/release-demo.mjs fingerprint
 ```
 
-Use the package build scripts, not a raw Admin Vite command. Only the Demo Node entry (`dist/node/demo-node.mjs`) and the default Vite Worker build (`src/demo-worker.ts`) are for this branch. The standard entries and test Worker config exist for regression tests. Never publish them. Do not upload `dist` as a whole. `fingerprint` stages the two outputs in a temporary directory, checks the demo entry markers and prints the Git revision, SHA-256 and cleanliness. It never invokes Wrangler. A dirty run is a local diagnostic, **not release evidence**. The API build includes its Worker dry run. Neither dry run proves actual TLS, CPU, routing or account limits.
+The `build` command runs root `pnpm build` with `TURBO_FORCE=true` to rebuild both apps and their dependencies. It invalidates the old record first. After a successful build it checks that the branch, commit and clean/dirty state have not changed, then writes `dist/demo-build.json` outside the staged outputs. It records `demoCommit`, the SHA-256 of the two staged outputs (`sha256`) and `clean`. A failed build leaves no usable record. A dirty build is diagnostic only, even if the checkout is later cleaned.
+
+`fingerprint`, `check`, `api` and `admin` verify the current outputs against that record and the current checkout. A bare `pnpm build` does not issue a release record. If the record is missing or stale, run the release tool's `build` again. Never edit the record or upload `dist` as a whole. Only the Demo Node entry (`dist/node/demo-node.mjs`) and the default Worker entry (`src/demo-worker.ts`) are for this branch. The standard entries are for regression tests. The API build includes its Worker dry run. Neither dry run proves actual TLS, CPU, routing or account limits.
 
 ## Data and infrastructure gate
 
@@ -32,12 +34,12 @@ The [release tool](../scripts/release-demo.mjs) checks a reviewed JSON receipt *
 - `mainCommit`, `demoCommit`: full Git IDs; `sha256`: the fingerprint of the exact tested pair of outputs. A rebuild invalidates the receipt if the fingerprint changes.
 - `origin`: `https://tenon-demo.itechhub.dev`; `database`: `tenon_demo`; `apiWorker`, `adminWorker`: distinct, verified names with a `demo` segment; `accountId`, `hyperdriveId`, `previousHyperdriveId`: real, nonzero 32-digit hexadecimal IDs.
 - `apiSecrets`: `["BETTER_AUTH_SECRET"]` (names only); `cacheDisabled`, `mailDisabled`, `freeTier`, `isolatedData`, `runtimeRoleRestricted`, `proceduresReviewed`, `readOnlyVerified`, `routesVerified`: `true` only after verification. `fallback`: `maintenance`.
-- For either upload, `maintenanceActive` and `oldIngressClosed` must also be `true`. For Admin, record the verified API `verifiedApiCommit` and `verifiedApiFingerprint` after the API check below.
+- For either upload, `maintenanceActive` and `oldIngressClosed` must also be `true`. Leave `verifiedApiCommit` and `verifiedApiFingerprint` absent until the API has passed verification.
 
-1. Run `node scripts/release-demo.mjs check "$RECEIPT"`. The default operation is a local check. A failed check changes no cloud resources.
+1. Run `node scripts/release-demo.mjs check "$RECEIPT"` offline. Review the targets and retain the returned `releaseFingerprint` separately as `RELEASE_FINGERPRINT`. It covers both Git revisions, the build digest, origin, database, account ID, both Worker names in their respective roles and both Hyperdrive IDs. Changing any of these invalidates prior approvals and API verification. Repeat preflight and get fresh approvals instead of editing a previous verification. Neither the Git SHA nor the build digest alone is a stage approval.
 2. With explicit cutover authorization, activate maintenance at the edge and close **all** old writable ingress first, including preview, `workers.dev` and other domains. Verify maintenance independently of both Workers. Never use the old public site as fallback. Keep Cloudflare credentials outside the checkout; supply `CLOUDFLARE_API_TOKEN` only to the explicitly approved upload command.
-3. Deploy only the API: `node scripts/release-demo.mjs api "$RECEIPT" --approve-api="$DEMO_SHA"`. Check the deployed version against the receipt, `/api/health`, a signed-out 401, the end-to-end session and privacy gates, and a non-HTML 404 for unknown API paths. Record the actual Worker version. Stop on any discrepancy.
-4. After API verification and separate approval, deploy Admin: `node scripts/release-demo.mjs admin "$RECEIPT" --approve-admin="$DEMO_SHA"`. Verify the sign-in page, SPA deep links, both locales and the same two-visitor checks. Record the Admin version. Only restore public traffic when authorized and all checks pass. Store a redacted record of both Git revisions, the fingerprint, data baseline, bindings, Worker versions, verification and the last compatible read-only release.
+3. With API approval, run `node scripts/release-demo.mjs api "$RECEIPT" --approve-api="$RELEASE_FINGERPRINT"`. Check the deployed version against the receipt, `/api/health`, a signed-out 401, the end-to-end session and privacy gates, and a non-HTML 404 for unknown API paths. Stop on any discrepancy. Record the actual Worker version. Only after these checks, set `verifiedApiCommit` to the verified Demo SHA and `verifiedApiFingerprint` to the approved `releaseFingerprint` in the receipt.
+4. After API verification and separate approval, deploy Admin with `node scripts/release-demo.mjs admin "$RECEIPT" --approve-admin="$RELEASE_FINGERPRINT"`. Verify the sign-in page, SPA deep links, both locales and the same two-visitor checks. Record the Admin version. Only restore public traffic when authorized and all checks pass. Store a redacted record of both Git revisions, the build and release fingerprints, data baseline, bindings, Worker versions, verification and the last compatible read-only release.
 5. On failure keep maintenance active. If an earlier verified read-only combination exists, obtain recovery authorization and restore that **entire** compatible pair and data binding under maintenance. Re-run the same checks. Without a safe combination, stay in maintenance. Never use a blind rollback, the legacy writable deployment or an automatic plan upgrade.
 
 ## VPS images and configuration
