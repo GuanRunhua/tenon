@@ -216,8 +216,11 @@ it.each([{ debounceMs: 100 }, { throttleMs: 100 }])(
     await vi.advanceTimersByTimeAsync(100);
     expect(screen.container.textContent).toBe('{"other":"Latest"}');
     setOther("Never published");
+    // TanStack Form's devtools throttle may hold a timer of its own, depending on real elapsed time,
+    // so count only that unmount cancels the member's one.
+    const scheduled = vi.getTimerCount();
     await screen.unmount();
-    expect(vi.getTimerCount()).toBe(0);
+    expect(vi.getTimerCount()).toBe(scheduled - 1);
     await vi.runAllTimersAsync();
     expect(screen.container.textContent).toBe("");
     expect(vi.getTimerCount()).toBe(0);
