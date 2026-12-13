@@ -5,23 +5,33 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
-import { createColumnHelper } from "@tanstack/react-table";
 import type { CellContext } from "@tanstack/react-table";
 import { MotionConfig } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import type { ReactNode } from "react";
 import { I18nextProvider } from "react-i18next";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
-import { z } from "zod";
+import type { z } from "zod";
 
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import { useTenonForm } from "#/components/tenon/tenon-form/hooks/use-tenon-form.ts";
 import { TenonForm } from "#/components/tenon/tenon-form/tenon-form.tsx";
 import { createI18n } from "#/lib/factories/i18n.factory.ts";
 import { createQueryClient } from "#/lib/factories/query-client.factory.ts";
-import { createSearchConfig, VALUE_TYPES } from "@tenon/contracts";
+import {
+  CONFIG,
+  ENTRY,
+  HELPER,
+  mountList,
+  NAME_COLUMNS,
+  OFFSET_BINDING,
+  offsetPage,
+  offsetRead,
+  OffsetList,
+  OTHER,
+} from "#test/table-view.tsx";
+import type { Input, Page, Row } from "#test/table-view.tsx";
 
 import type { TENON_TABLE_FEATURES } from "../../constants/tenon-table.constants.ts";
 import { defineTableConfig } from "../../factories/table-config.factory.ts";
@@ -31,22 +41,11 @@ import type { TableConfig } from "../../types/table-config.types.ts";
 import type { TenonTableSettings } from "../../types/tenon-table.types.ts";
 import { TableView } from "./table-view.tsx";
 
-const CONFIG = createSearchConfig({
-  item: z.object({ id: z.string(), name: z.string(), budget: z.number().nullable() }),
-  fields: { name: { valueType: VALUE_TYPES.TEXT, keyword: true, filter: true, sort: true } },
-  defaultSort: "name",
-});
-type Row = z.output<typeof CONFIG.item>;
-type Page = z.output<typeof CONFIG.offsetOutput>;
-type Input = z.output<typeof CONFIG.offsetInput>;
 type CursorInput = z.output<typeof CONFIG.cursorInput>;
 type CursorPage = z.output<typeof CONFIG.cursorOutput>;
 type Controller = TableSearchController<TableConfig<typeof CONFIG, "offset">>;
 type NativeTable = CellContext<typeof TENON_TABLE_FEATURES, Row>["table"];
-const ENTRY: Row = { id: "a", name: "Entry", budget: 7 };
-const OTHER: Row = { id: "b", name: "Other", budget: 9 };
 const FORM_DEFAULTS: { name: string; budget: number | null } = { name: "Entry", budget: 7 };
-const HELPER = createColumnHelper<typeof TENON_TABLE_FEATURES, Row>();
 const BASELINE: TenonTableSettings = { hidden: ["budget", "permission-excluded"] };
 const STORAGE_KEY = "tenon.table:composition-account:composition";
 const REVEALED_IDS = ["budget", "permission-excluded"];
@@ -87,7 +86,6 @@ afterEach(async () => {
   cache = undefined;
   nativeTable = undefined;
   localStorage.clear();
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   // A phone page change scrolls the window; reset it while this tree is still mounted.
   window.scrollTo(0, 0);
 });
@@ -411,19 +409,8 @@ it.each(MODES)(
   },
 );
 
-// The pagination cases fake only the transport; each read answers with the page its test builds.
-const offsetRead = vi.fn<(input: Input) => Promise<Page>>();
+// The cursor cases fake only the transport too; each read answers with the page its test builds.
 const cursorRead = vi.fn<(input: CursorInput) => Promise<CursorPage>>();
-const OFFSET_BINDING = defineTableConfig(CONFIG, {
-  queryOptions: (input) => {
-    const normalized = CONFIG.offsetInput.parse(input);
-    return {
-      queryKey: ["paged", normalized],
-      queryFn: () => offsetRead(normalized),
-      staleTime: Infinity,
-    };
-  },
-});
 const CURSOR_BINDING = defineTableConfig(CONFIG, {
   pagination: "cursor",
   queryOptions: (input) => {
@@ -435,52 +422,12 @@ const CURSOR_BINDING = defineTableConfig(CONFIG, {
     };
   },
 });
-const NAME_COLUMNS = HELPER.columns([HELPER.accessor("name", { header: "Name" })]);
 const rowsPerPage = page.getByRole("combobox", { name: "Rows per page", exact: true });
 const entryCell = page.getByRole("cell", { name: "Entry", exact: true });
 
-function OffsetList() {
-  const table = useTableSearch(OFFSET_BINDING);
-  return <TableView table={table} columns={NAME_COLUMNS} label="Paged" height="auto" />;
-}
 function CursorList() {
   const table = useTableSearch(CURSOR_BINDING);
   return <TableView table={table} columns={NAME_COLUMNS} label="Paged" height="auto" />;
-}
-
-// A URL-synced list starts at the search its address names.
-async function mountList(List: () => ReactNode, href: string) {
-  const queryClient = createQueryClient({
-    onAuthError: vi.fn<Parameters<typeof createQueryClient>[0]["onAuthError"]>(),
-  });
-  cache = queryClient;
-  const router = createRouter({
-    routeTree: createRootRoute({ component: List }),
-    history: createMemoryHistory({ initialEntries: [href] }),
-  });
-  await router.load();
-  await render(
-    <I18nextProvider i18n={createI18n()}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </I18nextProvider>,
-  );
-}
-
-// An offset page of a list holding `total` rows, at the position and size the read asked for.
-function offsetPage(input: Input, total: number): Page {
-  return {
-    items: [ENTRY, OTHER],
-    pagination: {
-      page: input.page,
-      pageSize: input.pageSize,
-      total,
-      pageCount: Math.ceil(total / input.pageSize),
-      hasNextPage: input.page * input.pageSize < total,
-      hasPreviousPage: input.page > 1,
-    },
-  };
 }
 
 // A cursor page with no earlier page; a page after an anchor is empty.
@@ -494,19 +441,6 @@ function cursorPage(input: CursorInput, hasNextPage: boolean): CursorPage {
       startCursor: null,
       endCursor: hasNextPage ? "next" : null,
     },
-  };
-}
-
-// The rectangle the Button's coarse `::after` covers, inside its 1px border.
-function touchTarget(element: Element) {
-  const box = element.getBoundingClientRect();
-  const after = getComputedStyle(element, "::after");
-  const border = Number.parseFloat(getComputedStyle(element).borderTopWidth);
-  return {
-    left: box.left + border + Number.parseFloat(after.left),
-    right: box.right - border - Number.parseFloat(after.right),
-    top: box.top + border + Number.parseFloat(after.top),
-    bottom: box.bottom - border - Number.parseFloat(after.bottom),
   };
 }
 
@@ -539,29 +473,6 @@ it("keeps cursor pagination and its First page on an empty page at a position", 
   await expect.element(rowsPerPage).toBeVisible();
   await expect.element(page.getByRole("button", { name: "First page", exact: true })).toBeEnabled();
   expect(entryCell.query()).toBeNull();
-});
-
-it("draws 32px page buttons whose 44px coarse targets do not overlap", async () => {
-  // Touch emulation makes `(pointer: coarse)` match, as on a phone or tablet.
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  offsetRead.mockImplementation(async (input) => offsetPage(input, 60));
-  await mountList(OffsetList, "/?page=2");
-  const buttons = page
-    .getByRole("navigation", { name: "Page 2 of 3", exact: true })
-    .getByRole("button");
-  await expect.poll(() => buttons.elements()).toHaveLength(4);
-  const targets = buttons.elements().map((button) => {
-    expect(button.getBoundingClientRect().width).toBe(32);
-    expect(button.getBoundingClientRect().height).toBe(32);
-    return touchTarget(button);
-  });
-  for (const box of targets) {
-    expect(box.right - box.left).toBeGreaterThanOrEqual(44);
-    expect(box.bottom - box.top).toBeGreaterThanOrEqual(44);
-  }
-  // In one row, no target overlaps its neighbour exactly when every edge follows the one before.
-  const edges = targets.flatMap((box) => [box.left, box.right]);
-  expect(edges).toStrictEqual(edges.toSorted((a, b) => a - b));
 });
 
 const previousPage = page.getByRole("button", { name: "Previous page", exact: true });

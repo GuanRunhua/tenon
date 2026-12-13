@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import { cdp, page, userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { applyAccountAppearance } from "#/lib/instances/appearance.instance.ts";
 import {
@@ -11,9 +11,8 @@ import {
   setFrameWidth,
 } from "#test/form-presentation.tsx";
 
-afterEach(async () => {
+afterEach(() => {
   applyAccountAppearance(null);
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
 });
 
 function layoutOf(field: HTMLElement) {
@@ -63,11 +62,6 @@ it("keeps the input, dirty value, validation feedback and focus through narrow c
   setFrameWidth(700);
   await expect.poll(() => layoutOf(field)).toBe("horizontal");
   expect(field.dataset.formEffectiveWrap).toBe("ellipsis");
-  // Touch emulation makes `(pointer: coarse)` match and notifies its listeners.
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  await expect.poll(() => field.dataset.formEffectiveWrap).toBe("wrap");
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
-  await expect.poll(() => field.dataset.formEffectiveWrap).toBe("ellipsis");
   await expect.element(page.getByText("Name needed")).not.toBeInTheDocument();
 });
 

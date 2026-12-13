@@ -14,7 +14,7 @@ import { createColumnHelper } from "@tanstack/react-table";
 import { Profiler, useEffect } from "react";
 import { I18nextProvider } from "react-i18next";
 import { expect, vi } from "vite-plus/test";
-import { cdp, page } from "vite-plus/test/browser";
+import { page } from "vite-plus/test/browser";
 import { render } from "vitest-browser-react";
 import { z } from "zod";
 
@@ -116,7 +116,6 @@ let mounts = 0;
 
 // Each split file calls this after every test.
 export async function resetFrame() {
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   for (const router of routers.splice(0)) {
     router.history.destroy();
   }

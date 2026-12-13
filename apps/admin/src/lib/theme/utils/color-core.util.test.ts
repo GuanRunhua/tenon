@@ -148,6 +148,7 @@ function quantizeColor(rgb: number[]) {
   return rgb.map((channel) => Math.round(Math.min(1, Math.max(0, channel)) * 255) / 255);
 }
 
+// Deriving 3012 colours takes about 2s on a fast machine and over 10s on a loaded 4-core CI runner.
 it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", () => {
   let seed = 701;
   const randomColors = Array.from({ length: 3000 }, () => {
@@ -216,7 +217,7 @@ it("keeps all four contrast groups above 4.5 after final 8-bit rasterization", (
       expect(derived.actual[mode]).toBe(actualHex);
     }
   }
-});
+}, 30_000);
 
 it("keeps semantic recipes readable on every selected material with recommendation off and grayscale", () => {
   const presets = Object.keys(TENON_THEME_PRESETS);

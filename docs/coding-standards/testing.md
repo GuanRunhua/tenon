@@ -28,6 +28,7 @@
 - Each test creates the data it needs, uses unique values to avoid collisions, and asserts only on its own records. Clean up resources after the run.
 - Emulated media and the real pointer belong to the page, which the files of one worker share. Before every Admin browser test, the setup file `apps/admin/test/browser-session.ts` sets the project's media and moves the pointer off the page; switch reduced motion with `setReducedMotion` from `#test/emulated-media.ts`, which keeps the other project values.
 - An Admin test that copies, cuts or pastes through the real clipboard is named `*.clipboard.browser.test.tsx`, which runs those files one at a time: every page shares one clipboard. Elsewhere those calls fail ([Admin test projects](../tooling.md#admin-test-projects)).
+- An Admin test that turns on touch emulation is named `*.touch.browser.test.tsx` and asserts only coarse or not-coarse pointer behaviour, never hover or a fine pointer: once touch emulation ends, headless Chromium on Linux reports no pointer. Elsewhere any touch emulation call fails, turning it off included ([Admin test projects](../tooling.md#admin-test-projects)).
 
 ## Assertions
 

@@ -1,5 +1,5 @@
-import { TZDate, tz } from "@date-fns/tz";
-import { format, isValid, parse } from "date-fns";
+import { TZDate, tzOffset } from "@date-fns/tz";
+import { format } from "date-fns";
 
 import type { TimePrecision } from "../types/tenon-form-time.types.ts";
 import { parseCanonicalDate } from "./date-format.util.ts";
@@ -45,7 +45,8 @@ export function getDateTimeKey(
   );
 }
 
-// The installed constructor chooses the first fold; exact seconds roundtrip rejects gaps and unsafe offsets.
+// Tries the zone's offsets a day either side of the fields, so the first fold wins whatever the
+// viewer's own zone is; exact seconds roundtrip rejects gaps and unsafe offsets.
 export function createDateTimeEdit(
   key: string,
   zone: string,
@@ -54,14 +55,12 @@ export function createDateTimeEdit(
   if (!parseLocalDateTime(key, precision)) {
     return undefined;
   }
-  const pattern = precision === "second" ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd'T'HH:mm";
-  const candidate = parse(key, pattern, new TZDate(0, "UTC"), { in: tz(zone) });
   const expected = precision === "second" ? key : `${key}:00`;
-  return isValid(candidate) &&
-    candidate.getMilliseconds() === 0 &&
-    getDateTimeKey(candidate, "date", zone, "second") === expected
-    ? new Date(+candidate)
-    : undefined;
+  const fields = Date.parse(`${expected}Z`);
+  const instants = [fields - 86_400_000, fields + 86_400_000]
+    .map((probe) => fields - Math.round(tzOffset(zone, new Date(probe)) * 60) * 1000)
+    .filter((instant) => getDateTimeKey(new Date(instant), "date", zone, "second") === expected);
+  return instants.length > 0 ? new Date(Math.min(...instants)) : undefined;
 }
 
 // Bound values follow the active model; Dates compare exact instants and local strings compare fields.
