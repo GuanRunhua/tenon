@@ -75,6 +75,22 @@ function StaticHarness({ onSubmit }: { onSubmit?: () => void }) {
   );
 }
 
+it("never exposes a chevron as a second combobox, not even while its input mounts", async () => {
+  const roleChanges: (string | null)[] = [];
+  const observer = new MutationObserver((records) => {
+    roleChanges.push(...records.map((record) => record.oldValue));
+  });
+  observer.observe(document.body, {
+    subtree: true,
+    attributeFilter: ["role"],
+    attributeOldValue: true,
+  });
+  await mount(<StaticHarness />);
+  await expect.element(combobox("City")).toBeVisible();
+  observer.disconnect();
+  expect(roleChanges).not.toContain("combobox");
+});
+
 it("filters static options by trimmed, case-insensitive text in original order and writes the chosen value", async () => {
   await mount(<StaticHarness />);
   await expect.element(combobox("City")).toHaveValue("");
