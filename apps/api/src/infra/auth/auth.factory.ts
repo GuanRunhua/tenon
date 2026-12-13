@@ -2,7 +2,7 @@ import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { PASSKEY_ERROR_CODES, passkey } from "@better-auth/passkey";
 import { APIError, BASE_ERROR_CODES, betterAuth } from "better-auth";
 import { admin, twoFactor } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { and, eq, lt, sql } from "drizzle-orm";
 import { tryGetContext } from "hono/context-storage";
 
 import type { createBackgroundTasks } from "#/infra/background/background-tasks.factory.ts";
@@ -23,7 +23,7 @@ import { revokePasswordResetTokens } from "./utils/account-access.util.ts";
 import { getAccountState } from "./utils/account-state.util.ts";
 import { keepAuthLibraryError, observeAuthError } from "./utils/auth-error.util.ts";
 import {
-  createDemoSessionGuard,
+  createDemoSessionHooks,
   DEMO_SESSION_TOKEN_PREFIX,
   isDemoActor,
 } from "./utils/demo-session.util.ts";
@@ -116,7 +116,7 @@ export function createAuth(
     },
     // freshAge 0: the passkey password grant replaces Better Auth's 24-hour session-age check.
     session: { cookieCache: { enabled: false }, freshAge: 0 },
-    ...(demoActorId && { hooks: { before: createDemoSessionGuard(demoActorId) } }),
+    ...(demoActorId && { hooks: createDemoSessionHooks(demoActorId) }),
     databaseHooks: {
       session: {
         create: {
@@ -139,6 +139,15 @@ export function createAuth(
               if (!actor || !isDemoActor(actor, demoActorId)) {
                 throw APIError.from("UNAUTHORIZED", BASE_ERROR_CODES.INVALID_EMAIL_OR_PASSWORD);
               }
+              // Visitors rarely sign out, so each new visit removes expired visitor sessions.
+              await db
+                .delete(schema.sessions)
+                .where(
+                  and(
+                    sql`starts_with(${schema.sessions.token}, ${DEMO_SESSION_TOKEN_PREFIX})`,
+                    lt(schema.sessions.expiresAt, new Date()),
+                  ),
+                );
               return {
                 data: {
                   ...session,

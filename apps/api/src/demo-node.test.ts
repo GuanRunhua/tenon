@@ -2,8 +2,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { walkProcedureContractsAsync } from "@orpc/server";
-import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, expect, inject, test } from "vite-plus/test";
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, beforeAll, expect, inject, test, vi } from "vite-plus/test";
 
 import { app } from "#/app.ts";
 import {
@@ -443,3 +443,55 @@ test("other users, old sessions and non-active demo actors are refused, and priv
   expect((await request(new Request(`${TEST_ORIGIN}/api/health`))).status).toBe(200);
 });
 
+async function readSessionId(auth: typeof demo.auth, cookie: string) {
+  const current = await auth.api.getSession({ headers: new Headers({ cookie }) });
+  if (!current) {
+    throw new Error("Expected a signed-in session");
+  }
+  return current.session.id;
+}
+
+test("a demo sign-in removes expired demo sessions and keeps active and non-demo ones", async () => {
+  const active = getSessionCookie(await login(DEMO_EMAIL, DEMO_PASSWORD, 50));
+  const activeId = await readSessionId(demo.auth, active);
+  const expiredId = await readSessionId(
+    demo.auth,
+    getSessionCookie(await login(DEMO_EMAIL, DEMO_PASSWORD, 51)),
+  );
+  const standardSignIn = await standard.request(
+    createAuthRequest(
+      "/api/auth/sign-in/email",
+      { email: DEMO_EMAIL, password: DEMO_PASSWORD },
+      { "x-real-ip": "203.0.113.52" },
+    ),
+  );
+  const nonDemoId = await readSessionId(standard.auth, getSessionCookie(standardSignIn));
+  await standard.db
+    .update(sessions)
+    .set({ expiresAt: new Date(Date.now() - 60_000) })
+    .where(inArray(sessions.id, [expiredId, nonDemoId]));
+
+  expect((await login(DEMO_EMAIL, DEMO_PASSWORD, 53)).status).toBe(200);
+  expect(await standard.db.$count(sessions, eq(sessions.id, expiredId))).toBe(0);
+  expect(await standard.db.$count(sessions, eq(sessions.id, nonDemoId))).toBe(1);
+  expect(await standard.db.$count(sessions, eq(sessions.id, activeId))).toBe(1);
+  expect(await (await readSession(active)).json()).toMatchObject({ session: { id: activeId } });
+});
+
+test("each signed-in request reads its session once", async () => {
+  const cookie = getSessionCookie(await login(DEMO_EMAIL, DEMO_PASSWORD, 54));
+  const findSession = vi.spyOn((await demo.auth.$context).internalAdapter, "findSession");
+  try {
+    expect(await (await readSession(cookie)).json()).toMatchObject({
+      user: { id: DEMO_ACTOR_ID },
+    });
+    expect(findSession).toHaveBeenCalledOnce();
+    findSession.mockClear();
+    expect(await createRpcClient(request, { cookie }).account.me()).toMatchObject({
+      id: DEMO_ACTOR_ID,
+    });
+    expect(findSession).toHaveBeenCalledOnce();
+  } finally {
+    findSession.mockRestore();
+  }
+});
