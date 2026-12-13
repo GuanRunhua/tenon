@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, it, onTestFinished } from "vite-plus/test";
+import { afterEach, beforeEach, expect, it } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
 
-import { centre, mouse, stopTouchEmulation } from "#test/pointer.ts";
+import { centre, mouse } from "#test/pointer.ts";
+import { filterIcon, sortButton, sortIcon } from "#test/tenon-table-headers.tsx";
 import {
   cleanupCard,
   COLUMN_HELPER,
@@ -33,11 +34,6 @@ function header(name: string) {
     throw new Error(`Expected the ${name} header`);
   }
   return cell;
-}
-function sortButton(name: string) {
-  return page.getByRole("button", {
-    name: new RegExp(`^(Sort|Restore default sorting for) ${name}`),
-  });
 }
 // Keyboard focus shows the header tooltip; a key press first gives the focus keyboard modality.
 async function keyboardFocus(element: HTMLOrSVGElement) {
@@ -73,8 +69,7 @@ it("isolates header actions when resizing is disabled", async () => {
   await expect.poll(() => fixture.result().table.search.sort).toBe("-title");
 });
 
-it("shows idle sort and filter icons only while their header is hovered or focused, and always when active or on touch", async () => {
-  onTestFinished(stopTouchEmulation);
+it("shows idle sort and filter icons only while their header is hovered or focused, and always when active", async () => {
   const fixture = await mountCard({
     columns: COLUMN_HELPER.columns([
       ...COLUMNS,
@@ -82,16 +77,6 @@ it("shows idle sort and filter icons only while their header is hovered or focus
     ]),
   });
   await expect.poll(() => fixture.result().query.isSuccess).toBe(true);
-  // Opacity is the whole effect: hidden icons keep their names, space and hit areas.
-  const sortIcon = (name: string) =>
-    getComputedStyle(sortButton(name).element().querySelector("svg") ?? document.body).opacity;
-  const filterIcon = (name: string) =>
-    getComputedStyle(
-      page
-        .getByRole("button", { name: new RegExp(`^Filter ${name}`) })
-        .element()
-        .closest("[data-header-filter]") ?? document.body,
-    ).opacity;
   const icons = () => [sortIcon("Rank"), filterIcon("Rank"), filterIcon("Status")];
   // The effective sort, here the module default, keeps its glyph.
   expect(sortIcon("Record title")).toBe("1");
@@ -114,10 +99,6 @@ it("shows idle sort and filter icons only while their header is hovered or focus
     .blur();
   await cdp().send("Input.dispatchMouseEvent", { type: "mouseMoved", x: -1, y: -1 });
   await expect.poll(icons).toStrictEqual(["0", "0", "1"]);
-  // Touch has no hover, so every header icon shows.
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  await expect.poll(icons).toStrictEqual(["1", "1", "1"]);
-  expect(filterIcon("Record title")).toBe("1");
 });
 
 it("keeps an idle funnel visible while its own menu is open", async () => {

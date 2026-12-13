@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import {
@@ -15,13 +15,10 @@ import {
   mouse,
   OverlayHarness,
   resetHarness,
-  saved,
   state,
   steps,
   StepsHarness,
-  stopTouch,
   submitted,
-  touch,
 } from "#test/slider-form.tsx";
 import { TENON_ERRORS, TenonRemoteException } from "@tenon/exceptions";
 
@@ -40,9 +37,6 @@ function endpointFailure() {
 
 beforeEach(() => {
   resetHarness();
-});
-afterEach(async () => {
-  await stopTouch();
 });
 
 it("retains raw anomalies, refreshes intrinsic mode errors and never waives business validation", async () => {
@@ -196,45 +190,6 @@ it("Steps pending disables the current Slider and owned Reset retires an equal-v
   await mouse("move", 80);
   await mouse("up", 80);
   expect(actions().read().amount).toBe(40);
-});
-it("overlay pending shields touch focus and refuses pointer/key/change/active drag while keeping recovery writable", async () => {
-  const save = Promise.withResolvers<false>();
-  saved.mockReturnValue(save.promise);
-  await mount(
-    <Interaction>
-      <OverlayHarness />
-    </Interaction>,
-  );
-  await expect.poll(() => document.activeElement === input()).toBe(true);
-  await mouse("down", 40);
-  input().focus();
-  const previous = input();
-  expect(document.activeElement).toBe(previous);
-  const saveButton = button("Save");
-  // Submit by the form's own request, so the mouse held on the track stays where it is.
-  previous.closest("form")?.requestSubmit();
-  await expect.element(saveButton).toHaveAttribute("aria-busy", "true");
-  expect(input().disabled).toBe(false);
-  expect(input()).toBe(previous);
-  expect(document.activeElement).toBe(previous);
-  await touch("start", 80);
-  expect(document.activeElement).toBe(previous);
-  await touch("end", 80);
-  await mouse("move", 90);
-  await userEvent.keyboard("{ArrowRight}");
-  // A direct value change, as assistive technology makes: Playwright's fill sets a range input's
-  // value and fires its input and change events.
-  await userEvent.fill(input(), "90");
-  await mouse("up", 90);
-  expect(actions().read().budget).toStrictEqual([40, 70]);
-  expect(completed).not.toHaveBeenCalled();
-  save.resolve(false);
-  await expect.element(saveButton).not.toHaveAttribute("aria-busy", "true");
-  await stopTouch();
-  await mouse("down", 50);
-  await mouse("up", 50);
-  expect(actions().read().budget).toStrictEqual([50, 70]);
-  expect(completed.mock.calls).toStrictEqual([[[50, 70]]]);
 });
 it("overlay Reset reaches the same-value semantic registry", async () => {
   await mount(

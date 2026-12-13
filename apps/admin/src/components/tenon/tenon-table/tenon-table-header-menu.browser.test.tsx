@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
-import { centre, stopTouchEmulation, touch } from "#test/pointer.ts";
+import {
+  closeMenu,
+  COLUMNS,
+  firstRecord,
+  header,
+  menu,
+  menuButton,
+} from "#test/tenon-table-header-menu.tsx";
 import {
   cleanupCard,
   COLUMN_HELPER,
@@ -16,36 +23,6 @@ import type { TenonTableSettings } from "./tenon-table.tsx";
 beforeEach(setUpCard);
 afterEach(cleanupCard);
 
-// Record title stands in for Users' Name (sorts, never hides) and Status for Roles (no sort).
-const COLUMNS = COLUMN_HELPER.columns([
-  COLUMN_HELPER.accessor("title", { header: "Record title", enableHiding: false }),
-  COLUMN_HELPER.accessor("status", {
-    header: "Status",
-    meta: { valueType: { type: "enum", options: ENUM_OPTIONS } },
-  }),
-  COLUMN_HELPER.accessor("rank", { header: "Rank", size: 200 }),
-  COLUMN_HELPER.display({
-    id: "actions",
-    size: 52,
-    enableHiding: false,
-    meta: { label: "Actions" },
-    cell: () => "Open",
-  }),
-]);
-const firstRecord = page.getByText("First record", { exact: true });
-const menu = page.getByRole("menu");
-function menuButton(name: string) {
-  return page.getByRole("button", { name: `${name} column options`, exact: true });
-}
-function header(name: string) {
-  const cell = [...table().querySelectorAll<HTMLElement>("thead th")].find(
-    (th) => th.firstElementChild?.textContent === name,
-  );
-  if (!cell) {
-    throw new Error(`Expected the ${name} header`);
-  }
-  return cell;
-}
 // Act through a role locator: the in-page engine calls a header a cell, the action engine does not.
 function columnHeader(name: string) {
   return page.getByRole("columnheader").filter({ hasText: name });
@@ -69,10 +46,6 @@ function menuItems() {
 async function openMenu(name: string) {
   await userEvent.click(columnHeader(name), { button: "right" });
   await expect.element(menu).toBeVisible();
-}
-async function closeMenu() {
-  await userEvent.keyboard("{Escape}");
-  await expect.element(menu).not.toBeInTheDocument();
 }
 // Whether the browser keeps its own menu for a right-click: a capture listener sees every event.
 function recordContextMenus() {
@@ -265,23 +238,6 @@ it("offers no pin items below 768px", async () => {
   await closeMenu();
 });
 
-it("opens the menu from a touch hold on the sort area without sorting, keeping focus in the menu", async () => {
-  onTestFinished(stopTouchEmulation);
-  const fixture = await mountCard({ columns: COLUMNS });
-  await expect.element(firstRecord).toBeVisible();
-  await touch(
-    "touchStart",
-    centre(header("Rank").querySelector("[data-header-sort]") ?? header("Rank")),
-  );
-  await expect.element(menu).toBeVisible();
-  await touch("touchEnd");
-  // A real input round trip lets the release's mouse events land before focus is checked.
-  await userEvent.keyboard("{Shift}");
-  expect(menu.element().contains(document.activeElement)).toBe(true);
-  await closeMenu();
-  expect(fixture.result().table.search.sort).toBeUndefined();
-});
-
 it("names the menu after its column", async () => {
   await mountCard({ columns: COLUMNS });
   await expect.element(firstRecord).toBeVisible();
@@ -290,38 +246,4 @@ it("names the menu after its column", async () => {
     .element(page.getByRole("menu", { name: "Status column options", exact: true }))
     .toBeVisible();
   await closeMenu();
-});
-
-it("opens a touch hold at the touch point after the ⋮ button opened the menu", async () => {
-  onTestFinished(stopTouchEmulation);
-  await mountCard({ columns: COLUMNS });
-  await expect.element(firstRecord).toBeVisible();
-  await userEvent.hover(columnHeader("Record title"));
-  await userEvent.click(menuButton("Record title"));
-  await expect.element(menu).toBeVisible();
-  await closeMenu();
-  // The title sits at the header's start, far from the ⋮ button at its end.
-  const point = centre(
-    header("Record title").querySelector("[data-header-sort]") ?? header("Record title"),
-  );
-  await touch("touchStart", point);
-  await expect.element(menu).toBeVisible();
-  await touch("touchEnd");
-  expect(Math.abs(menu.element().getBoundingClientRect().left - point.x)).toBeLessThan(40);
-  await closeMenu();
-});
-
-it("leaves a touch hold on the filter to the filter", async () => {
-  onTestFinished(stopTouchEmulation);
-  await mountCard({ columns: COLUMNS });
-  await expect.element(firstRecord).toBeVisible();
-  const filter = header("Record title").querySelector("[data-header-filter] button");
-  if (!filter) {
-    throw new Error("Expected the Record title filter");
-  }
-  await touch("touchStart", centre(filter));
-  // Longer than Base UI's 500ms hold.
-  await new Promise((resolve) => setTimeout(resolve, 700));
-  expect(menu.query()).toBeNull();
-  await touch("touchCancel");
 });

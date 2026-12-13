@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import {
@@ -12,14 +12,11 @@ import {
   DEFAULTS,
   Harness,
   input,
-  isBlocked,
   key,
   mount,
   mouse,
   resetHarness,
-  stopTouch,
   submitted,
-  touch,
 } from "#test/slider-form.tsx";
 
 // Reset the native form by script while the held drag keeps focus on the thumb. Any press on the
@@ -35,9 +32,6 @@ function resetUntouched() {
 
 beforeEach(() => {
   resetHarness();
-});
-afterEach(async () => {
-  await stopTouch();
 });
 
 it("writes native scalar values, metadata/listeners and canonical submission", async () => {
@@ -103,20 +97,6 @@ it("completes a normal drag once, cancels without rollback and retires committed
   expect(actions().read().amount).toBe(100);
   expect(completed).toHaveBeenCalledTimes(1);
 });
-it("normal touch release completes once while cancellation preserves applied values without completion", async () => {
-  await mount(<Harness />);
-  await touch("start", 60);
-  await touch("move", 70);
-  await touch("end", 70);
-  expect(actions().read().amount).toBe(70);
-  expect(completed.mock.calls).toStrictEqual([[70]]);
-  // Far enough from the thumb at 70 that the touch jumps rather than grabbing the thumb's enlarged
-  // touch target. After a cancel the browser sends nothing more for that touch.
-  await touch("start", 95);
-  await touch("cancel", 95);
-  expect(actions().read().amount).toBe(95);
-  expect(completed.mock.calls).toStrictEqual([[70]]);
-});
 it("a no-op release cannot complete or prematurely finish the next drag", async () => {
   await mount(<Harness />);
   await mouse("down", 40);
@@ -176,27 +156,4 @@ it("honours a same-event workflow capture lock before props render", async () =>
   expect(completed).not.toHaveBeenCalled();
   expect(input()).toBe(previous);
   expect(document.activeElement).toBe(previous);
-});
-it("keeps held focus enabled, refuses native proposals and unlocks without a stale completion", async () => {
-  await mount(<Harness />);
-  await mouse("down", 60);
-  const previous = input();
-  previous.focus();
-  actions().block(true);
-  await expect.poll(isBlocked).toBe(true);
-  await expect.poll(() => input()).toBe(previous);
-  expect(input().disabled).toBe(false);
-  expect(document.activeElement).toBe(previous);
-  await mouse("move", 80);
-  await userEvent.keyboard("{ArrowRight}");
-  await touch("start", 80);
-  await mouse("up", 80);
-  await touch("end", 80);
-  actions().block(false);
-  await expect.poll(isBlocked).toBe(false);
-  expect(actions().read().amount).toBe(60);
-  expect(completed).not.toHaveBeenCalled();
-  await mouse("down", 70);
-  await mouse("up", 70);
-  expect(completed.mock.calls).toStrictEqual([[70]]);
 });

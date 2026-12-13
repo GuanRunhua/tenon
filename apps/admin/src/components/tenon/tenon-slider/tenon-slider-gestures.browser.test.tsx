@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, expect, it } from "vite-plus/test";
+import { beforeEach, expect, it } from "vite-plus/test";
 import { cdp } from "vite-plus/test/browser";
 
-import { cancelMouse, control, input, key, mouse, stopTouch, touch } from "#test/slider-form.tsx";
+import { cancelMouse, control, input, key, mouse } from "#test/slider-form.tsx";
 import {
   actions,
   committed,
@@ -14,9 +14,6 @@ import {
 
 beforeEach(() => {
   resetConsumer();
-});
-afterEach(async () => {
-  await stopTouch();
 });
 
 // A real mouse release after the Slider has gone, where no track point exists any more.
@@ -127,16 +124,6 @@ it("completes accepted mouse writes once and sends nothing for a no-op release",
   expect(committed.mock.calls).toStrictEqual([[70]]);
 });
 
-// Chromium itself sends a touch's duplicate starts (pointerdown and touchstart) and its three
-// releases (pointerup, lostpointercapture and touchend).
-it("bridges duplicate touch starts and deduplicates pointerup, lost capture and touchend", async () => {
-  await mount(<Consumer initial={[30, 70]} />);
-  await touch("start", 40);
-  await touch("end", 40);
-  expect(actions().value()).toStrictEqual([40, 70]);
-  expect(committed.mock.calls).toStrictEqual([[[40, 70]]]);
-});
-
 it("retires pointercancel without rollback or stale writes", async () => {
   await mount(<Consumer />);
   await mouse("down", 60);
@@ -158,15 +145,6 @@ it("retires lostpointercapture without rollback or stale writes", async () => {
   control().releasePointerCapture(1);
   await mouse("move", 80);
   await mouse("up", 80);
-  expect(actions().value()).toBe(60);
-  expect(committed).not.toHaveBeenCalled();
-});
-
-it("retires a cancelled touch without rollback or stale writes", async () => {
-  await mount(<Consumer />);
-  await touch("start", 60);
-  expect(actions().value()).toBe(60);
-  await touch("cancel", 60);
   expect(actions().value()).toBe(60);
   expect(committed).not.toHaveBeenCalled();
 });

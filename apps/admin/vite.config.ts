@@ -11,6 +11,10 @@ const BROWSER_TESTS = "src/**/*.browser.test.{ts,tsx}";
 // shares one clipboard, so these run one at a time: a copy in a parallel file would change what
 // they paste. The parallel project's guard fails such a call in any other file.
 const CLIPBOARD_TESTS = "src/**/*.clipboard.browser.test.{ts,tsx}";
+// Browser tests that turn on touch emulation. Ending it leaves headless Chromium on Linux with no
+// pointer for the rest of the page's files, so these get their own pages and never assume a mouse.
+// The other projects' guard fails touch emulation in any other file.
+const TOUCH_TESTS = "src/**/*.touch.browser.test.{ts,tsx}";
 
 // Browser tests render with the Admin stylesheet and React Compiler output, so layout,
 // visibility, animation delays and re-renders are the ones users get.
@@ -33,7 +37,7 @@ function browserProject({
     // Vite reuses a dependency cache without rescanning, so a browser test file added after
     // the cache was built optimises its new dependencies mid-run and reloads the page, which
     // fails the run. Listing them keeps them in every cache, and changing the list rebuilds
-    // stale ones. These are the ones the route and table tests reach.
+    // stale ones. These are the ones the route, table and slider tests reach.
     optimizeDeps: {
       include: [
         "@base-ui/react/collapsible",
@@ -50,6 +54,7 @@ function browserProject({
         "qrcode.react",
         "react-day-picker/locale",
         "react-dom/server",
+        "react-number-format",
       ],
     },
     test: {
@@ -95,13 +100,19 @@ export default defineConfig(({ mode }) => {
         browserProject({
           name: "browser",
           include: [BROWSER_TESTS],
-          exclude: [CLIPBOARD_TESTS],
-          setupFiles: ["test/clipboard-guard.ts"],
+          exclude: [CLIPBOARD_TESTS, TOUCH_TESTS],
+          setupFiles: ["test/clipboard-guard.ts", "test/touch-guard.ts"],
         }),
         browserProject({
           name: "browser-clipboard",
           include: [CLIPBOARD_TESTS],
           fileParallelism: false,
+          setupFiles: ["test/touch-guard.ts"],
+        }),
+        browserProject({
+          name: "browser-touch",
+          include: [TOUCH_TESTS],
+          setupFiles: ["test/clipboard-guard.ts"],
         }),
       ],
     },

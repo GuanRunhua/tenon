@@ -65,7 +65,6 @@ export async function resetPasskeys() {
   vi.restoreAllMocks();
   await cdp().send("WebAuthn.removeVirtualAuthenticator", { authenticatorId });
   await cdp().send("Emulation.setUserAgentOverride", { userAgent: originalUserAgent });
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   vi.unstubAllGlobals();
 }
 

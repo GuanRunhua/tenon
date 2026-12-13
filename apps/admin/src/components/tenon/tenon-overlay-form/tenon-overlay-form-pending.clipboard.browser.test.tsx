@@ -1,22 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { afterEach, expect, it, onTestFinished, vi } from "vite-plus/test";
 import { cdp, page, userEvent } from "vite-plus/test/browser";
-import type { Locator } from "vite-plus/test/browser";
 
 import { useTenonDialogForm } from "#/components/tenon/tenon-dialog-form/hooks/use-tenon-dialog-form.ts";
 import { TenonDialogForm } from "#/components/tenon/tenon-dialog-form/tenon-dialog-form.tsx";
 import { useTenonFormFields } from "#/components/tenon/tenon-form/hooks/use-tenon-form-fields.tsx";
 import type { TenonFormUploadAttachment } from "#/components/tenon/tenon-form/types/tenon-form-upload.types.ts";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "#/components/ui/alert-dialog.tsx";
+import { ConfirmingEditor } from "#test/overlay-form-pending.tsx";
 import {
   amountInput,
   businessCloses,
@@ -37,10 +27,9 @@ import {
 const saveInventory = vi.fn<() => unknown>();
 let readInventory: () => Inventory;
 
-afterEach(async () => {
+afterEach(() => {
   resetHarness();
   saveInventory.mockReset();
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
 });
 
 // A password member under the overlay's pending lock.
@@ -93,71 +82,8 @@ function InventoryEditor() {
   );
 }
 
-// A business wrapper that confirms inside onSubmit, after validation, with a prompt rendered among
-// its fields.
-function ConfirmingEditor() {
-  const [question, setQuestion] = useState<{ answer: (isConfirmed: boolean) => void }>();
-  const form = useTenonDialogForm({
-    defaultValues: DEFAULTS,
-    onSubmit: async ({ value, formApi }) => {
-      const isConfirmed = await new Promise<boolean>((answer) => setQuestion({ answer }));
-      setQuestion(undefined);
-      return isConfirmed ? respond({ value, reset: () => formApi.reset() }) : false;
-    },
-  });
-  useEffect(() => {
-    harness.native = {
-      read: () => form.store.get().values,
-      setName: (name) => form.setFieldValue("name", name),
-    };
-  }, [form]);
-  const { TenonFormInput } = useTenonFormFields(form);
-  return (
-    <TenonDialogForm form={form} title="Edit item">
-      <TenonFormInput name="name" label="Name" />
-      <AlertDialog
-        open={question !== undefined}
-        onOpenChange={(open) => {
-          if (!open) {
-            question?.answer(false);
-          }
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Save this item?</AlertDialogTitle>
-            <AlertDialogDescription>The list shows the change at once.</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction onClick={() => question?.answer(true)}>
-              Confirm save
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </TenonDialogForm>
-  );
-}
-
 const city = page.getByRole("combobox", { name: "City" });
 const accepted = page.getByRole("checkbox", { name: "Accepted" });
-
-// A finger touch at an element's centre, through Chromium's touch emulation. CDP takes page
-// coordinates, so the test frame's offset and scale are added.
-async function tap(locator: Locator) {
-  const session = cdp();
-  await session.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 1 });
-  const frame = window.frameElement?.getBoundingClientRect();
-  const scale = frame ? frame.width / window.innerWidth : 1;
-  const box = locator.element().getBoundingClientRect();
-  const point = {
-    x: (frame?.left ?? 0) + (box.left + box.width / 2) * scale,
-    y: (frame?.top ?? 0) + (box.top + box.height / 2) * scale,
-  };
-  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
-  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-}
 
 // Edits that reach a field and whether the overlay left them to the browser, recorded right after
 // React's capture handlers, on the portal container React listens on: the body's child that holds
@@ -228,14 +154,6 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   expect(edits.filter((edit) => edit.type !== "keydown" || !edit.defaultPrevented)).toStrictEqual(
     [],
   );
-  // A touch on another field is cancelled and stopped before it reaches the field, so it cannot
-  // move focus; the same touch reaches the field once the save settles.
-  const touches: boolean[] = [];
-  amountInput.element().addEventListener("touchstart", (event) => {
-    touches.push(event.defaultPrevented);
-  });
-  await tap(amountInput);
-  expect(touches).toStrictEqual([]);
   await expect.element(nameInput).toHaveFocus();
   // Tab still moves focus.
   await userEvent.keyboard("{Tab}");
@@ -267,8 +185,6 @@ it("locks pending edits, popups, resubmission, Reset and close while values stay
   await expect.element(nameInput).not.toHaveAttribute("readonly");
   await expect.element(amountInput).not.toHaveAttribute("readonly");
   expect(getComputedStyle(name).cursor).not.toBe("progress");
-  await tap(amountInput);
-  expect(touches).toStrictEqual([false]);
   await userEvent.click(accepted);
   await expect.element(accepted).toBeChecked();
   expect(harness.native.read().accepted).toBe(true);
@@ -384,23 +300,14 @@ it("lets a confirmation rendered among the fields answer while the save is pendi
   document.body.addEventListener("keydown", (event) => keys.push(event.defaultPrevented));
   await userEvent.keyboard("a");
   expect(keys).toStrictEqual([false]);
-  // A touch reaches the portalled prompt uncancelled: declining writes nothing and keeps the
-  // overlay open.
-  const touches: boolean[] = [];
-  button("Not now")
-    .element()
-    .addEventListener("touchstart", (event) => {
-      touches.push(event.defaultPrevented);
-    });
-  await tap(button("Not now"));
-  expect(touches).toStrictEqual([false]);
+  // Declining writes nothing and keeps the overlay open.
+  await userEvent.click(button("Not now"));
   await expect.element(primary).toHaveAttribute("aria-busy", "false");
   expect(respond).not.toHaveBeenCalled();
   expect(endings).not.toHaveBeenCalled();
   await expect.element(dialog).toBeVisible();
   expect(harness.native.read().name).toBe("Changed");
   await expect.element(discardPrompt).not.toBeInTheDocument();
-  await cdp().send("Emulation.setTouchEmulationEnabled", { enabled: false });
   // Accepting completes the write and closes.
   await userEvent.click(primary);
   await userEvent.click(button("Confirm save"));
