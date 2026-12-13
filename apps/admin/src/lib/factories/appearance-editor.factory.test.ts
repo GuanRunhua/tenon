@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
-import { leaveSession, setCachedAccount } from "#/lib/apis/account/me.api.ts";
+import { leaveSession, meQueryOptions, setCachedAccount } from "#/lib/apis/account/me.api.ts";
 import {
   APPEARANCE_COMMIT_DELAY,
   DEFAULT_APPEARANCE,
@@ -101,6 +101,7 @@ function getTabMaxWidth() {
 afterEach(() => {
   applyAccountAppearance(null);
   vi.useRealTimers();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -257,6 +258,42 @@ it("reports only current authenticated acknowledgements to confirmed reset and p
   leaveSession(queryClient, "/sign-in");
   requests[2]?.resolve();
   expect(await retired).toBe(false);
+});
+
+it("carries a Demo visitor's choices made before sign-in into the signed-in appearance", async () => {
+  vi.stubEnv("MODE", "demo");
+  const { editor, save } = createEditor({ isGuest: true });
+  const storage = new Map<string, string>();
+  vi.stubGlobal("localStorage", {
+    getItem: (key: string) => storage.get(key) ?? null,
+    setItem: (key: string, value: string) => storage.set(key, value),
+  });
+  await editor.update({ themeMode: "dark" }, { kind: "immediate" });
+  editor.preview({ layout: { tabMaxWidth: 248 } });
+  await editor.commit();
+  expect(save).not.toHaveBeenCalled();
+
+  const account: Account = {
+    id: "de000000-0000-4000-8000-000000000001",
+    email: "demo@example.test",
+    name: "Demo Visitor",
+    locale: "en",
+    lastSignInAt: null,
+    isPasswordSetupRequired: false,
+    isSuperAdmin: false,
+    preferences: DEFAULT_APPEARANCE,
+    permissions: [],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>(() => Promise.resolve(Response.json({ json: account }))),
+  );
+  const queryClient = new QueryClient();
+  expect((await queryClient.fetchQuery(meQueryOptions)).preferences).toMatchObject({
+    themeMode: "dark",
+    layout: { tabMaxWidth: 248 },
+  });
+  queryClient.clear();
 });
 
 it("does not report a guest local preview as a server acknowledgement", async () => {

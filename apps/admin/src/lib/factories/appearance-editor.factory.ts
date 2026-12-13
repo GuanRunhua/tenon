@@ -15,6 +15,8 @@ import {
 import type { AppearanceFailure } from "#/lib/instances/appearance.instance.ts";
 import { runThemeTransition } from "#/lib/instances/theme-transition.instance.ts";
 import { applyAppearancePatch, mergeAppearancePatches } from "#/lib/utils/appearance-patch.util.ts";
+import { isDemoMode } from "#/lib/utils/demo-mode.util.ts";
+import { readDemoPreferences, writeDemoPreferences } from "#/lib/utils/demo-preferences.util.ts";
 import { isUnconfirmedWrite } from "#/lib/utils/error-message.util.ts";
 import type { UpdatePreferencesInput } from "@tenon/contracts/schemas";
 import { TenonCommunicationException } from "@tenon/exceptions";
@@ -44,6 +46,14 @@ function toAppearanceFailure(error: unknown, hasSaved: boolean): AppearanceFailu
     return { kind: "completion", error };
   }
   return { kind: isUnconfirmedWrite(error) ? "unconfirmed" : "rejected", error };
+}
+
+// A Demo visitor's choices before sign-in join the browser record that the signed-in account reads.
+function rememberGuestChange(patch: UpdatePreferencesInput) {
+  if (isDemoMode()) {
+    const saved = readDemoPreferences()?.preferences ?? getAppearanceSnapshot().preferences;
+    writeDemoPreferences({ preferences: applyAppearancePatch(saved, patch) });
+  }
 }
 
 // The latest input has moved into a request; input after this point waits for the next commit.
@@ -117,6 +127,8 @@ export function createAppearanceEditor({
               applyAppearancePatch(confirmed, pending ?? {}),
             );
           }
+        } else {
+          rememberGuestChange(patch);
         }
       }
     } catch (error) {
@@ -225,6 +237,9 @@ export function createAppearanceEditor({
       }
       if (!result.isSuccess) {
         throw result.error;
+      }
+      if (!operation.canSave && isCurrent()) {
+        rememberGuestChange(patch);
       }
     } catch (error) {
       // Finish or skip the snapshot before rolling back, so a late callback cannot restore a failed preview.
