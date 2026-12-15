@@ -1,6 +1,6 @@
 # Read-only demo release
 
-This branch builds two Workers. It never follows a moving `main` and has no automatic deployment. The [API runtime](../docs/api/runtime.md#public-demo-runtime) owns the read allowlist, fixed visitor and database permissions. The public login values are examples, not operator credentials. Never configure an email provider, mail secrets, callback, super-admin seed or a shared development database on this branch.
+This branch builds two Workers. It never follows a moving `main`. A push to `demo` runs the checks and, after the owner approves, the [automatic release](#automatic-release). The [API runtime](../docs/api/runtime.md#public-demo-runtime) owns the read allowlist, fixed visitor and database permissions. The public login values are examples, not operator credentials. Never configure an email provider, mail secrets, callback, super-admin seed or a shared development database on this branch.
 
 ## Local checks
 
@@ -41,6 +41,18 @@ The [release tool](../scripts/release-demo.mjs) checks a reviewed JSON receipt *
 3. With API approval, run `node scripts/release-demo.mjs api "$RECEIPT" --approve-api="$RELEASE_FINGERPRINT"`. Check the deployed version against the receipt, `/api/health`, a signed-out 401, the end-to-end session and privacy gates, and a non-HTML 404 for unknown API paths. Stop on any discrepancy. Record the actual Worker version. Only after these checks, set `verifiedApiCommit` to the verified Demo SHA and `verifiedApiFingerprint` to the approved `releaseFingerprint` in the receipt.
 4. After API verification and separate approval, deploy Admin with `node scripts/release-demo.mjs admin "$RECEIPT" --approve-admin="$RELEASE_FINGERPRINT"`. The Admin signs in only on the same origin as the API, so point the public hostname at the new Admin when authorized, then verify the sign-in page, SPA deep links, both locales and the same two-visitor checks there. Visitors can reach the site during these checks, behind the already verified read-only API. Any failure returns the hostname and both API routes to maintenance. Record the Admin version. Store a redacted record of both Git revisions, the build and release fingerprints, data baseline, bindings, Worker versions, verification and the last compatible read-only release.
 5. On failure keep maintenance active. If an earlier verified read-only combination exists, obtain recovery authorization and restore that **entire** compatible pair and data binding under maintenance. Re-run the same checks. Without a safe combination, stay in maintenance. Never use a blind rollback, the legacy writable deployment or an automatic plan upgrade.
+
+## Automatic release
+
+The `deploy` job in [`.github/workflows/demo.yml`](../.github/workflows/demo.yml) runs after the `check` job passes and the owner approves the run on the `tenon-demo` environment, which only the `demo` branch may use. Its four secrets exist only on that environment: `CLOUDFLARE_API_TOKEN` (a separate, expiring token with the Workers template and account-level Hyperdrive Read), `CLOUDFLARE_ACCOUNT_ID`, `DEMO_RELEASE_RECEIPT` (the reviewed receipt) and `NEON_OWNER_DATABASE_URL` (the direct owner connection, without a trailing newline). Each run rewrites `demoCommit`, `mainCommit`, `sha256` and the stage fields of a copy of the receipt; the other attestations carry over unchecked.
+
+1. Build with the release tool and run `check`. Then read the live `/api/health`, run `scripts/demo-cutover.py status` and connect to the database. Nothing has changed yet.
+2. Point the domain and both API routes at the maintenance Worker and verify it with `scripts/demo-verify.py maintenance`.
+3. Run `db:migrate`, `email:register` and `scripts/demo-grants.sql`. The grants script reapplies the [runtime privileges](../docs/api/runtime.md#demo-database-privileges) and fails if the runtime role can write anywhere except `sessions` and `rate_limits`. The Worker never migrates at startup.
+4. Upload the API, route `/api` to it and run `demo-verify.py api`. Then upload Admin, move the domain to it and run `demo-verify.py site`.
+5. Any failure or cancellation after step 2 returns all three entries to maintenance. Fix the cause, then choose **Re-run failed jobs** and approve again; every step is safe to repeat.
+
+The same scripts serve the manual cutover from this checkout with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` exported. To stop automatic releases, disable the workflow on GitHub.
 
 ## VPS images and configuration
 
@@ -85,7 +97,7 @@ After an authorized release, verify the public `/api/health` reports the selecte
 
 ## Cloudflare build validation
 
-The following local build checks apply to both branches. On `demo`, the [manual cutover](#manual-cutover) above is the only release path. The generated Hyperdrive ID is a placeholder, not an approved target.
+The following local build checks apply to both branches. On `demo`, the [automatic release](#automatic-release) and the [manual cutover](#manual-cutover) above are the only release paths. The generated Hyperdrive ID is a placeholder, not an approved target.
 
 From the repository root:
 

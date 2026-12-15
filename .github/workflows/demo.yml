@@ -46,3 +46,114 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter admin exec playwright install --with-deps chromium
       - run: pnpm check
+
+  # Waits for the owner's Approve on the tenon-demo environment; until then it cannot read its secrets.
+  # Every failure after "Mark the site as stopped" leaves the site on the maintenance page.
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: tenon-demo
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The release tool checks that the integration commit from main is an ancestor of HEAD.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+
+      - name: Hide the database password and host in logs
+        env:
+          DATABASE_URL: ${{ secrets.NEON_OWNER_DATABASE_URL }}
+        run: |
+          python3 -I -c 'import os, urllib.parse as u; p = u.urlsplit(os.environ["DATABASE_URL"]); print(f"::add-mask::{p.password}"); print(f"::add-mask::{p.hostname}")'
+
+      - run: node scripts/release-demo.mjs build
+
+      - name: Prepare the release receipt
+        env:
+          RECEIPT_JSON: ${{ secrets.DEMO_RELEASE_RECEIPT }}
+        run: |
+          echo "RECEIPT=$RUNNER_TEMP/receipt.json" >> "$GITHUB_ENV"
+          python3 -I - "$RUNNER_TEMP/receipt.json" <<'PY'
+          import json, os, subprocess, sys
+          git = lambda *a: subprocess.run(["git", *a], check=True, capture_output=True, text=True).stdout.strip()
+          receipt = json.loads(os.environ["RECEIPT_JSON"])
+          receipt["demoCommit"] = git("rev-parse", "HEAD")
+          receipt["mainCommit"] = git("merge-base", "origin/main", "HEAD")
+          receipt["sha256"] = json.load(open("dist/demo-build.json"))["sha256"]
+          # The release tool refuses to upload until the maintenance step below sets these again.
+          receipt.update(maintenanceActive=False, oldIngressClosed=False)
+          receipt.pop("verifiedApiCommit", None)
+          receipt.pop("verifiedApiFingerprint", None)
+          json.dump(receipt, open(sys.argv[1], "w"))
+          PY
+          fingerprint=$(node scripts/release-demo.mjs check "$RUNNER_TEMP/receipt.json" | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["releaseFingerprint"])')
+          echo "RELEASE_FINGERPRINT=$fingerprint" >> "$GITHUB_ENV"
+
+      # Nothing has changed yet: stop here if the site, Cloudflare or the database is unreachable.
+      - name: Preflight
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.NEON_OWNER_DATABASE_URL }}
+        run: |
+          curl -fsS --max-time 30 -A demo-preflight https://tenon-demo.itechhub.dev/api/health | python3 -I -c 'import json, sys; print("live commit", json.load(sys.stdin)["commit"])'
+          python3 -I scripts/demo-cutover.py status
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qAtc 'SELECT current_user'
+
+      - name: Mark the site as stopped
+        run: echo "SITE_STOPPED=1" >> "$GITHUB_ENV"
+
+      - name: Put the site in maintenance
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 -I scripts/demo-cutover.py maintenance
+          python3 -I scripts/demo-verify.py maintenance
+          python3 -I -c 'import json, sys; p = sys.argv[1]; r = json.load(open(p)); r.update(maintenanceActive=True, oldIngressClosed=True); json.dump(r, open(p, "w"))' "$RECEIPT"
+
+      # Each step is safe to repeat; with no new migration, the first one changes nothing.
+      - name: Migrate, register email templates and grant the runtime role
+        env:
+          DATABASE_URL: ${{ secrets.NEON_OWNER_DATABASE_URL }}
+        run: |
+          pnpm --filter api db:migrate
+          pnpm --filter api email:register
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -qAt -f scripts/demo-grants.sql
+
+      - name: Release and verify the API
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node scripts/release-demo.mjs api "$RECEIPT" "--approve-api=$RELEASE_FINGERPRINT"
+          python3 -I scripts/demo-cutover.py api
+          python3 -I scripts/demo-verify.py api
+          python3 -I -c 'import json, os, sys; p = sys.argv[1]; r = json.load(open(p)); r.update(verifiedApiCommit=sys.argv[2], verifiedApiFingerprint=os.environ["RELEASE_FINGERPRINT"]); json.dump(r, open(p, "w"))' "$RECEIPT" "$(git rev-parse HEAD)"
+
+      - name: Release the Admin and reopen the site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node scripts/release-demo.mjs admin "$RECEIPT" "--approve-admin=$RELEASE_FINGERPRINT"
+          python3 -I scripts/demo-cutover.py admin
+          python3 -I scripts/demo-verify.py site
+
+      - name: Keep the site in maintenance after a failure
+        if: (failure() || cancelled()) && env.SITE_STOPPED == '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 -I scripts/demo-cutover.py maintenance
+          python3 -I scripts/demo-verify.py maintenance
